@@ -1,0 +1,39 @@
+# AI Transparency and Verification Log (Source Record for Mandatory Appendix A)
+
+This log documents every component developed or executed with LLM assistance (Antigravity / Gemini) during the final build of the Council Bluffs Data Center Siting SDSS, including prompting strategies, defects caught and resolved, and independent verification checks. Raw execution logs, exact commands, exit codes, and SHA-256 checksums are preserved in `Council_Bluffs_SDSS/logs/`.
+
+## Prior Baseline (Before Dec 19 Final Build)
+
+- **September 28, 2026:** Approved proposal established Council Bluffs study area, core baseline vs. wider-separation layout trade-off, six stakeholder profiles, and seven optional scenarios.
+- **November 8–9, 2026:** Initial 17 public raw datasets downloaded with SHA-256 manifests; College Road parcel (`754321401003`) inspected in QGIS (`99.84%` P-I, `271.3 m²` uncovered); relational GeoPackage (`siting_review.gpkg`) built and verified (`11` invalid writes rejected on disposable copy); 10-page Project Update delivered.
+- **December 6, 2026:** Integrated Mills County (`19129`) southern annexation (`12` annexed parcels / `353.36 ac` via CB EPL `2026-07-15` geometry/zoning joined 100% by 15-digit PIN to `2022-03-09` Mills assessor `Class`; `46` fringe parcels; `27` street segments); rebuilt and verified `siting_review.gpkg` (`22` sources, `26,208` parcels, `SHA-256 15c0f7dc9393ad70e64aa86d7f915ea25e01d0fca06f0`).
+
+## Final Build Components & Verification (Dec 19–20, 2026)
+
+1. **Bi-County Screening & Layout Optimization (`scripts/run_screening_and_layouts.py`):**
+   - *Assisted:* Boolean screening (`P-I`/`I-2`, `>=15 ac` contiguous), unique FEMA/NWI/PAD-US union overlays, residential `PROPCLASS` counts, Shapely rotational `10.0 ac` layout optimizer (`10.0 m` setback).
+   - *Defects caught & fixed:* Backed up and synced clean baseline GPKG (`15c0f7dc...` vs. QGIS-touched VM header `867fd1f7...`); fixed `NoneType` log formatting for `CB01`'s honest `NULL` separation gain (`incomplete` >500 m Mills fringe); clipped Zone X overlap strictly to city limit (recovered exact `30.65 m²` match to Nov 8 Data Review).
+   - *Verified:* `24,544` in-city parcels -> `56` qualifying (`47` net unconstrained) -> `10` shortlisted sites (`CB01`–`CB10`, `CB10` fallback from narrow `754423326001`); `PRAGMA foreign_key_check: []`, `PRAGMA integrity_check: [('ok',)]`.
+
+2. **Multi-Engine Terrain Validation (`scripts/run_terrain_grass_saga.py`):**
+   - *Assisted:* GRASS `8.4.1` `r.slope.aspect` (`10 m` percent/degrees), GDAL Horn `30 m` aggregation check, SAGA `9.8.0` Zevenbergen–Thorne (`METHOD=6`) cross-check.
+   - *Verified (`2,450,756` interior cells):* GRASS vs. GDAL Horn `mean_abs_diff = 0.000039°` (`r = 1.00000000`); GRASS vs. SAGA `mean_abs_diff = 0.188°` (`r = 0.997582`).
+
+3. **PostGIS / pgRouting Build & Inbound 30-Min Workforce (`scripts/build_postgis_pgrouting.sh`, `scripts/run_workforce_routing.py`):**
+   - *Assisted:* PostgreSQL `16.14` / PostGIS `3.5.3` / pgRouting `3.8.0` cluster `cb_sdss`, least-privilege `sdss_reader` role, GiST benchmarks, `osmium` + `osm2pgrouting` import (`252,478` edges, `192,309` vertices, `29,204` one-way, `25` reverse-only), reversed-graph `pgr_drivingDistance` with `±15%` speed sensitivity and ACS `C24030` 90% MOEs.
+   - *Defects caught & fixed:* Removed stray `SQL` token in bash script; fixed `ST_ConcaveHull` bottleneck (~9.5 min/site on ~140k raw vertices) by caching unique entrance vertices (`CB05`/`CB09` share `vid=76322`), deriving 30-min nodes in Python, and grid-snapping distinct vertices (`0.004°`) -> completed all 10 sites in `17m57s` matching unoptimized `CB01`/`CB02`/`CB03` exactly. Caught PowerShell 5.1 quote stripping that had skipped an overwrite before using stdin here-strings and isolated `push --force`.
+   - *Verified:* `sdss_reader` denied `CREATE TABLE raw_cb.hack_test`; bowtie insert rejected by `chk_site_valid_geom`; GiST join speedup **`158.6×`** (`2,346.649 ms` → `14.795 ms`); index-blindness fix **`954.9×`** (`497.495 ms` → `0.521 ms`); directed (`342.7 s`) vs. undirected (`338.1 s`) verified; Omaha Tract `31055003000` → `CB02` matched forward `pgr_dijkstra` and reversed `pgr_drivingDistance` identically at **`837.063 s`** (`173` segs); `2,660` `travel_time` rows and `30` `workers_30min` rows written (`33,408 ±1,454` to `35,841 ±1,499`).
+
+4. **Standardized 5-Entity API Schema & DuckDB Bridge (`scripts/04_setup_sdss_api.sql`, `scripts/duckdb_bridge.py`):**
+   - *Assisted:* `spatial_units`, `feasibility_constraints`, `unit_metrics` (6-decimal rounded linear `[0.05, 1.0]` factors, `W_floor=33000, W_span=3000`), `stakeholder_profiles`, `mv_site_mcda_base`, `fn_score_cb_mcda`, bbox-pruned `fn_route_cb_corridor`, DuckDB `1.5.6` → GeoParquet export and R-tree benchmark.
+   - *Defects caught & fixed:* Mapped `ogr2ogr` PKs `s.fid`/`l.fid`; switched `county_boundary` filter to `dataset_id = 'mills_county'`; tightened `fn_route_cb_corridor` corridor envelope and switched bridge exclusion to GiST `&&` (`747/825 ms` → **`177.8 ms` normal / `117.9 ms` I-480 closed**, `+1.78 min` detour); resolved VirtualBox Hyper-V NEM spinlock stall + `glmatrix` `xscreensaver` load spike (`54.28`) by waking/disabling screensaver and pinning DuckDB `SET threads = 1; SET memory_limit = '1GB';`; removed unused `sqlite` extension, matched `postgres_scanner` extension name, and changed `ST_AsWKB` → `ST_AsBinary`.
+   - *Verified:* Balanced WLC `16.479 ms`, Fuzzy-AND `6.785 ms`; DuckDB `RTREE_INDEX_SCAN = True`, GeoPandas `1.228 s` vs. DuckDB `0.047 s` (**`26.05×`** speedup), `always_xy` omitted `POINT (inf inf)` vs. `always_xy := true` `POINT (261934.60 4567069.23)`, parcel storage `24,514.8 KB` GeoJSON → `6,439.2 KB` GeoParquet (**`3.81×`** smaller).
+
+5. **Dual-Mode Flask/Leaflet Dashboard & Parity Verification (`web/*`, `scripts/audit_api_and_parity.py`):**
+   - *Assisted:* Read-only Flask `3.0.2` API (`sdss_reader`, bound `%s`, `8s` `statement_timeout`), static exporter (`1,153.6 KB` lean bundle), dual-mode Leaflet.js frontend, Node.js 4-decimal parity check.
+   - *Verified:* Live Flask RSS **`37.2 MB`**; `/api/health` `19.4 ms` (`user: sdss_reader`); all 9 `/api/score` presets HTTP 200 (`39.7–125.9 ms`); negative test `sum=1.40` → **HTTP 400**; empty filter `min_score=0.99` → HTTP 200 (`features: []`); `close_bridge=false` boolean trap verified; Downtown Omaha → `CB02` **10.12 min (`186.3 ms`) vs. 11.90 min (+1.78 min detour)**; `node web/parity_check.js` **`maxOverallDiff = 0`, `totalRankDiffs = 0`** across all 9 presets (90 site scores).
+
+6. **QGIS Project, 300-DPI Figures & Final Deliverables (`scripts/build_qgis_project.py`, `scripts/generate_figures.py`, `scripts/build_final_report.py`, `scripts/build_presentation.py`, `scripts/lint_academic_prose.py`):**
+   - *Assisted:* PyQGIS project builder (`.qgz`/`.qml`/`.model3`), 6 matplotlib/geopandas/rasterio 300-DPI figures, data-driven HTML→PDF report & 3-slide `.pptx`/`.pdf`, automated banned-punctuation linter.
+   - *Defects caught & fixed:* Switched QGIS scored-sites source from GeoParquet (no Parquet driver in OSGeo-Live QGIS/GDAL build) to `results/live_api_scores/balanced.json`; visually inspected all 6 figures and fixed title spacing (`fig01`, `fig04`), scale bar/north arrow placement (`fig02`), `CB01` NAIP black NoData collar (`fig03`), and crossing ER arrows/tight box margins (`fig06`); replaced draft rank text in `build_final_report.py` with dynamic `live_scores` values (`#1 CB10` Balanced, `#1 CB07` Fuzzy-AND, `#7 CB01` Balanced / `#10` Fuzzy-AND); fixed slide image heights to eliminate overlaps.
+   - *Verified:* `Council_Bluffs_Final_SDSS.qgz` (`28.4 KB`): `15` valid layers, `0` broken, `.model3` loaded (`7` params, `2` children); prose linter confirmed `0` em-dashes, `0` colons, `0` semicolons; every figure, report page PNG, and presentation slide PNG inspected visually via `read_file`.

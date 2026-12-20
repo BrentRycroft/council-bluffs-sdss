@@ -1,0 +1,14 @@
+# Large raw & derived geospatial archives (reproducible via scripts/fetch_*.py)
+*.gpkg
+*.tif
+*.tiff
+*.pbf
+*.osm
+*.parquet
+data/raw/
+data/derived/
+__pycache__/
+*.pyc
+.env
+*.log
+!logs/AI_VERIFICATION_LOG.md

@@ -1,0 +1,283 @@
+{
+  "project": "Council Bluffs Data Center Siting SDSS",
+  "course": "GTECH 361/732",
+  "deadline": "2026-12-21",
+  "updated_utc": "2026-12-20T03:15:03Z",
+  "baseline_gpkg_sha256": "15c0f7dc9393ad70e64aa86d7f915ea25e01d595789a63525a47a01d0fca06f0",
+  "checks": {
+    "step1_screening_and_layouts": {
+      "screening": {
+        "total_in_city_parcels": 24544,
+        "by_county": {
+          "19155": 24532,
+          "19129": 12
+        },
+        "no_pi_i2_overlap": 23802,
+        "below_15_contig_zoned_ac": 686,
+        "qualifies_15_contig_zoned_ac": 56,
+        "qualifies_15_net_unconstrained_ac": 47,
+        "mills_a2_only_parcels": 7,
+        "mills_a2_only_acres": 242.92,
+        "mills_a2_i2_split_acres": 40.08,
+        "mills_i2_only_acres": 64.22,
+        "city_fema_gap_acres": 5.08,
+        "city_fema_conflict_m2": 30.65,
+        "residential_parcel_count_incl_fringe": 23485
+      },
+      "shortlist_count": 10,
+      "positive_added_land_sites": [
+        "CB09"
+      ],
+      "mills_sites": [
+        "CB01"
+      ],
+      "gpkg_sha256": "7f0a12c642d6dfa9a3b8a4ccf6ef04b3a73e199ad3327475c234f86aa6c02e5d",
+      "fk_errors": 0,
+      "integrity_check": "ok"
+    },
+    "step2_terrain_grass_saga": {
+      "cross_engine_validation": {
+        "grass_vs_gdal_horn_deg": {
+          "interior_cells": 2450756,
+          "mean_abs_diff_deg": 3.9e-05,
+          "max_abs_diff_deg": 0.000278,
+          "rmse_deg": 5e-05,
+          "pearson_r": 1.0
+        },
+        "grass_vs_saga_zt_deg": {
+          "interior_cells": 2450756,
+          "mean_abs_diff_deg": 0.188,
+          "p95_abs_diff_deg": 0.7999,
+          "max_abs_diff_deg": 10.3901,
+          "pearson_r": 0.997582
+        }
+      },
+      "site_slope_range_10m_mean_pct": [
+        0.83,
+        5.24
+      ],
+      "gpkg_sha256": "0a6ce6fb14efd446aa5790e25c34c0c08179e6390cfa1e875aa68bbac7a2e8b3",
+      "grass_slope_pct_sha256": "63647dc92fef25e8e770dde1545d14f18f8e0762393fed3987759500fd215e7d"
+    },
+    "step3_pgrouting_workforce": {
+      "algebra_verified": true,
+      "fwd_sec": 837.063,
+      "rev_sec": 837.063,
+      "workers_30min_range": [
+        33408,
+        35841
+      ],
+      "ne_tracts_reached_range": [
+        205,
+        215
+      ],
+      "travel_time_rows": 2660,
+      "gpkg_sha256": "1b5ee52666f06e856d85ed907bb3fa5d95bb4f9d2e50d1e782e94f00db4f98b6"
+    },
+    "step4b_duckdb_geoparquet": {
+      "duckdb_version": "1.5.6",
+      "extensions_loaded": {
+        "spatial": true,
+        "postgres": true
+      },
+      "cb_sites_parquet": {
+        "bytes": 4654,
+        "rows": 10,
+        "mean_score": 0.7697
+      },
+      "duckdb_rtree_scan_detected": true,
+      "benchmark_site_parcel_500m": {
+        "geopandas_sec": 1.228,
+        "duckdb_parquet_sec": 0.047,
+        "speedup_x": 26.05,
+        "gpd_pairs": 1003,
+        "duck_pairs": 1002
+      },
+      "axis_order_audit": {
+        "without_always_xy": "POINT (inf inf)",
+        "with_always_xy": "POINT (261934.60052017556 4567069.232664366)"
+      },
+      "storage_comparison_parcels": {
+        "raw_geojson_kb": 24514.8,
+        "geoparquet_kb": 6439.2,
+        "gpkg_total_kb": 31236.0,
+        "compression_ratio_vs_geojson": 3.81
+      }
+    },
+    "step5_static_bundle_kb": 1153.6,
+    "step5_flask_api_audit": {
+      "flask_rss_mb": 37.2,
+      "health": {
+        "db": "cb_sdss",
+        "mode": "live_flask",
+        "status": "ok",
+        "user": "sdss_reader"
+      },
+      "score_endpoints": {
+        "balanced": {
+          "bytes": 13390,
+          "ms": 45.3
+        },
+        "developers": {
+          "bytes": 13389,
+          "ms": 39.7
+        },
+        "residents": {
+          "bytes": 13390,
+          "ms": 45.0
+        },
+        "ej": {
+          "bytes": 13388,
+          "ms": 45.4
+        },
+        "utilities": {
+          "bytes": 13389,
+          "ms": 72.4
+        },
+        "local_gov": {
+          "bytes": 13389,
+          "ms": 125.9
+        },
+        "workers": {
+          "bytes": 13390,
+          "ms": 62.3
+        },
+        "fuzzy_floor": {
+          "bytes": 13386,
+          "ms": 56.7
+        },
+        "fuzzy_gamma": {
+          "bytes": 13389,
+          "ms": 61.2
+        }
+      },
+      "negative_400_status": 400,
+      "negative_400_body": {
+        "error": "WLC weights must sum to 1.0 (got 1.4000)."
+      },
+      "empty_filter_bytes": 43,
+      "route_cb02_normal_min": 10.12,
+      "route_cb02_closed_min": 11.9,
+      "route_cb02_detour_min": 1.78,
+      "route_cb02_normal_streets": [
+        "2nd Avenue",
+        "Bluff Street",
+        "College Road",
+        "Douglas Street",
+        "East Pierce Street",
+        "Gerald R Ford Expressway",
+        "Gleason Avenue",
+        "Harney Street",
+        "Lincoln Avenue",
+        "McPherson Avenue"
+      ],
+      "route_cb02_closed_streets": [
+        "Bob Gibson Boulevard",
+        "College Road",
+        "Jackson Street",
+        "Madison Avenue",
+        "South 10th Street",
+        "South 13th Street",
+        "South 14th Street",
+        "Unnamed Road/Ramp",
+        "Valley View Drive"
+      ]
+    },
+    "step5_parity_check": {
+      "maxOverallDiff": 0,
+      "totalRankDiffs": 0,
+      "presets": [
+        {
+          "preset": "balanced",
+          "method": "wlc",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.7697,
+          "top1": "CB10 (0.9086)"
+        },
+        {
+          "preset": "developers",
+          "method": "wlc",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.8086,
+          "top1": "CB05 (0.9589)"
+        },
+        {
+          "preset": "residents",
+          "method": "wlc",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.7466,
+          "top1": "CB10 (0.9244)"
+        },
+        {
+          "preset": "ej",
+          "method": "wlc",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.7498,
+          "top1": "CB10 (0.8881)"
+        },
+        {
+          "preset": "utilities",
+          "method": "wlc",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.8284,
+          "top1": "CB05 (0.9520)"
+        },
+        {
+          "preset": "local_gov",
+          "method": "wlc",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.7716,
+          "top1": "CB07 (0.8962)"
+        },
+        {
+          "preset": "workers",
+          "method": "wlc",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.7171,
+          "top1": "CB07 (0.9278)"
+        },
+        {
+          "preset": "fuzzy_floor",
+          "method": "fuzzy_and",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.4343,
+          "top1": "CB07 (0.8084)"
+        },
+        {
+          "preset": "fuzzy_gamma",
+          "method": "fuzzy_gamma",
+          "maxDiff": 0,
+          "rankDiffs": 0,
+          "meanScore": 0.6265,
+          "top1": "CB07 (0.8577)"
+        }
+      ]
+    },
+    "step6_qgis_project": {
+      "layer_count": 15,
+      "broken_layers": 0,
+      "model3_loaded": true,
+      "qml_applied": false
+    },
+    "step6_figures": {
+      "count": 6,
+      "dpi": 300,
+      "files": [
+        "fig01_study_area_locator.png",
+        "fig02_screening_and_shortlist.png",
+        "fig03_layout_tradeoff_insets.png",
+        "fig04_workforce_30min_catchment.png",
+        "fig05_scenario_sensitivity_charts.png",
+        "fig06_system_architecture_er.png"
+      ]
+    }
+  }
+}

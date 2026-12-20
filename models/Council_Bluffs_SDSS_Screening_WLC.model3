@@ -1,0 +1,198 @@
+<!DOCTYPE model>
+<Option type="Map">
+  <Option name="children" type="Map">
+    <Option name="native:extractbyexpression_1" type="Map">
+      <Option value="true" name="active" type="bool"/>
+      <Option name="alg_config"/>
+      <Option value="native:extractbyexpression" name="alg_id" type="QString"/>
+      <Option value="" name="color" type="QString"/>
+      <Option name="comment" type="Map">
+        <Option value="" name="color" type="QString"/>
+        <Option value="Filter Council Bluffs zoning polygons strictly to adopted P-I and I-2 districts" name="component_description" type="QString"/>
+        <Option value="60" name="component_height" type="double"/>
+        <Option value="320" name="component_pos_x" type="double"/>
+        <Option value="110" name="component_pos_y" type="double"/>
+        <Option value="180" name="component_width" type="double"/>
+        <Option value="true" name="outputs_collapsed" type="bool"/>
+        <Option value="true" name="parameters_collapsed" type="bool"/>
+      </Option>
+      <Option value="Filter P-I and I-2 Zoning" name="component_description" type="QString"/>
+      <Option value="40" name="component_height" type="double"/>
+      <Option value="260" name="component_pos_x" type="double"/>
+      <Option value="180" name="component_pos_y" type="double"/>
+      <Option value="220" name="component_width" type="double"/>
+      <Option name="dependencies"/>
+      <Option value="native:extractbyexpression_1" name="id" type="QString"/>
+      <Option name="outputs"/>
+      <Option value="true" name="outputs_collapsed" type="bool"/>
+      <Option value="true" name="parameters_collapsed" type="bool"/>
+      <Option name="params" type="Map">
+        <Option name="EXPRESSION" type="List">
+          <Option type="Map">
+            <Option value="2" name="source" type="int"/>
+            <Option value="&quot;Zoning&quot; IN ('P-I', 'I-2')" name="static_value" type="QString"/>
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option value="zoning_layer" name="parameter_name" type="QString"/>
+            <Option value="0" name="source" type="int"/>
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:fieldcalculator_1" type="Map">
+      <Option value="true" name="active" type="bool"/>
+      <Option name="alg_config"/>
+      <Option value="native:fieldcalculator" name="alg_id" type="QString"/>
+      <Option value="" name="color" type="QString"/>
+      <Option name="comment" type="Map">
+        <Option value="" name="color" type="QString"/>
+        <Option value="Weighted Linear Combination (WLC) using Data-Defined Override stakeholder weights summing to 1.000" name="component_description" type="QString"/>
+        <Option value="60" name="component_height" type="double"/>
+        <Option value="600" name="component_pos_x" type="double"/>
+        <Option value="210" name="component_pos_y" type="double"/>
+        <Option value="220" name="component_width" type="double"/>
+        <Option value="true" name="outputs_collapsed" type="bool"/>
+        <Option value="true" name="parameters_collapsed" type="bool"/>
+      </Option>
+      <Option value="Compute WLC Suitability Score" name="component_description" type="QString"/>
+      <Option value="40" name="component_height" type="double"/>
+      <Option value="520" name="component_pos_x" type="double"/>
+      <Option value="290" name="component_pos_y" type="double"/>
+      <Option value="240" name="component_width" type="double"/>
+      <Option name="dependencies"/>
+      <Option value="native:fieldcalculator_1" name="id" type="QString"/>
+      <Option name="outputs" type="Map">
+        <Option name="Scored Sites" type="Map">
+          <Option value="native:fieldcalculator_1" name="child_id" type="QString"/>
+          <Option value="" name="color" type="QString"/>
+          <Option name="comment" type="Map">
+            <Option value="" name="color" type="QString"/>
+            <Option value="" name="component_description" type="QString"/>
+            <Option value="60" name="component_height" type="double"/>
+            <Option value="0" name="component_pos_x" type="double"/>
+            <Option value="0" name="component_pos_y" type="double"/>
+            <Option value="200" name="component_width" type="double"/>
+            <Option value="true" name="outputs_collapsed" type="bool"/>
+            <Option value="true" name="parameters_collapsed" type="bool"/>
+          </Option>
+          <Option value="Scored Sites" name="component_description" type="QString"/>
+          <Option value="30" name="component_height" type="double"/>
+          <Option value="760" name="component_pos_x" type="double"/>
+          <Option value="360" name="component_pos_y" type="double"/>
+          <Option value="200" name="component_width" type="double"/>
+          <Option name="default_value" type="invalid"/>
+          <Option value="false" name="mandatory" type="bool"/>
+          <Option value="Scored Sites" name="name" type="QString"/>
+          <Option value="OUTPUT" name="output_name" type="QString"/>
+          <Option value="true" name="outputs_collapsed" type="bool"/>
+          <Option value="true" name="parameters_collapsed" type="bool"/>
+        </Option>
+      </Option>
+      <Option value="true" name="outputs_collapsed" type="bool"/>
+      <Option value="true" name="parameters_collapsed" type="bool"/>
+      <Option name="params" type="Map">
+        <Option name="FIELD_LENGTH" type="List">
+          <Option type="Map">
+            <Option value="2" name="source" type="int"/>
+            <Option value="8" name="static_value" type="int"/>
+          </Option>
+        </Option>
+        <Option name="FIELD_NAME" type="List">
+          <Option type="Map">
+            <Option value="2" name="source" type="int"/>
+            <Option value="wlc_score" name="static_value" type="QString"/>
+          </Option>
+        </Option>
+        <Option name="FIELD_PRECISION" type="List">
+          <Option type="Map">
+            <Option value="2" name="source" type="int"/>
+            <Option value="4" name="static_value" type="int"/>
+          </Option>
+        </Option>
+        <Option name="FIELD_TYPE" type="List">
+          <Option type="Map">
+            <Option value="2" name="source" type="int"/>
+            <Option value="0" name="static_value" type="int"/>
+          </Option>
+        </Option>
+        <Option name="FORMULA" type="List">
+          <Option type="Map">
+            <Option value="2" name="source" type="int"/>
+            <Option value="round((&quot;f_separation&quot; * @w_sep) + (&quot;f_land_eff&quot; * @w_land) + (&quot;f_env_hazard&quot; * @w_env) + (&quot;f_infra_prox&quot; * @w_infra) + (&quot;f_workforce&quot; * @w_work), 4)" name="static_value" type="QString"/>
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option value="candidate_sites" name="parameter_name" type="QString"/>
+            <Option value="0" name="source" type="int"/>
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+  </Option>
+  <Option name="designerParameterValues" type="Map"/>
+  <Option name="groupBoxes"/>
+  <Option name="help" type="Map">
+    <Option value="Filters Council Bluffs zoning polygons strictly to adopted P-I and I-2 districts (Pottawattamie 19155 and Mills 19129) and computes parameterized WLC suitability scores using stakeholder weights summing to 1.000." name="SHORT_DESCRIPTION" type="QString"/>
+  </Option>
+  <Option name="internal_version" type="QString">Version2</Option>
+  <Option name="modelVariables"/>
+  <Option value="Council Bluffs SDSS" name="model_group" type="QString"/>
+  <Option value="CB Screening and WLC Scoring" name="model_name" type="QString"/>
+  <Option name="parameterDefinitions" type="Map">
+    <Option name="zoning_layer" type="Map">
+      <Option name="data_types" type="List"><Option value="2" type="int"/></Option>
+      <Option value="Zoning Districts (P-I / I-2 Filter)" name="description" type="QString"/>
+      <Option value="zoning_layer" name="name" type="QString"/>
+      <Option value="vector" name="parameter_type" type="QString"/>
+    </Option>
+    <Option name="candidate_sites" type="Map">
+      <Option name="data_types" type="List"><Option value="2" type="int"/></Option>
+      <Option value="Shortlisted Sites with 0-1 Sub-Scores" name="description" type="QString"/>
+      <Option value="candidate_sites" name="name" type="QString"/>
+      <Option value="vector" name="parameter_type" type="QString"/>
+    </Option>
+    <Option name="w_sep" type="Map">
+      <Option value="0.25" name="default" type="double"/>
+      <Option value="Weight: Residential Separation" name="description" type="QString"/>
+      <Option value="1.0" name="max" type="double"/>
+      <Option value="0.0" name="min" type="double"/>
+      <Option value="w_sep" name="name" type="QString"/>
+      <Option value="number" name="parameter_type" type="QString"/>
+    </Option>
+    <Option name="w_land" type="Map">
+      <Option value="0.15" name="default" type="double"/>
+      <Option value="Weight: Land Efficiency" name="description" type="QString"/>
+      <Option value="1.0" name="max" type="double"/>
+      <Option value="0.0" name="min" type="double"/>
+      <Option value="w_land" name="name" type="QString"/>
+      <Option value="number" name="parameter_type" type="QString"/>
+    </Option>
+    <Option name="w_env" type="Map">
+      <Option value="0.20" name="default" type="double"/>
+      <Option value="Weight: Environmental and Terrain" name="description" type="QString"/>
+      <Option value="1.0" name="max" type="double"/>
+      <Option value="0.0" name="min" type="double"/>
+      <Option value="w_env" name="name" type="QString"/>
+      <Option value="number" name="parameter_type" type="QString"/>
+    </Option>
+    <Option name="w_infra" type="Map">
+      <Option value="0.20" name="default" type="double"/>
+      <Option value="Weight: Infrastructure Proximity" name="description" type="QString"/>
+      <Option value="1.0" name="max" type="double"/>
+      <Option value="0.0" name="min" type="double"/>
+      <Option value="w_infra" name="name" type="QString"/>
+      <Option value="number" name="parameter_type" type="QString"/>
+    </Option>
+    <Option name="w_work" type="Map">
+      <Option value="0.20" name="default" type="double"/>
+      <Option value="Weight: 30-Min Worker Access" name="description" type="QString"/>
+      <Option value="1.0" name="max" type="double"/>
+      <Option value="0.0" name="min" type="double"/>
+      <Option value="w_work" name="name" type="QString"/>
+      <Option value="number" name="parameter_type" type="QString"/>
+    </Option>
+  </Option>
+</Option>

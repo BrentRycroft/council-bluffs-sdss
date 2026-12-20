@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Council Bluffs Data Center Siting SDSS</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --navy: #14365d;
+      --teal: #0f766e;
+      --amber: #b45309;
+      --coral: #c2410c;
+      --bg: #f4f7fa;
+      --card: #ffffff;
+      --border: #d7e0ea;
+      --muted: #4b5c6e;
+      --text: #0f172a;
+      --soft: #eef4f8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      font-size: 13px;
+    }
+    .app-shell {
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      height: 100vh;
+      width: 100vw;
+    }
+    .sidebar {
+      overflow-y: auto;
+      padding: 12px 14px 18px 14px;
+      background: var(--bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #map { width: 100%; height: 100%; }
+    header h1 {
+      margin: 0 0 2px 0;
+      font-size: 1.06rem;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+    .subtitle { margin: 0; font-size: 0.74rem; color: var(--muted); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+    .mode-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      background: #dbeafe;
+      color: var(--navy);
+    }
+    .mode-pill.live { background: #ccfbf1; color: #115e59; }
+    .mode-pill.error { background: #fee2e2; color: #991b1b; }
+    .spec-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 600;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .card h2 {
+      margin: 0 0 7px 0;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.045em;
+      color: var(--navy);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .preset-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+    .preset-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #1e293b;
+      padding: 4px 7px;
+      border-radius: 5px;
+      font-size: 0.70rem;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.12s ease;
+    }
+    .preset-btn:hover { border-color: var(--teal); color: var(--navy); }
+    .preset-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .method-row { display: flex; gap: 10px; font-size: 0.72rem; margin: 2px 0 7px 0; flex-wrap: wrap; }
+    .method-row label { display: flex; align-items: center; gap: 3px; cursor: pointer; }
+    .slider-row { margin-bottom: 6px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 0.72rem; margin-bottom: 1px; }
+    input[type="range"] { width: 100%; accent-color: var(--teal); cursor: pointer; height: 14px; margin: 0; }
+    .weight-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+      font-size: 0.70rem;
+    }
+    .weight-sum { color: var(--teal); font-weight: 700; }
+    .pin-btn {
+      border: 1px solid var(--navy);
+      background: #fff;
+      color: var(--navy);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 0.69rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pin-btn:hover { background: var(--soft); }
+    .pin-btn.pinned { background: var(--amber); border-color: var(--amber); color: #fff; }
+    .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; text-align: center; margin-bottom: 8px; }
+    .gauge-box svg { width: 78px; height: 78px; transform: rotate(-90deg); }
+    .gauge-bg { fill: none; stroke: #e2e8f0; stroke-width: 9; }
+    .gauge-fg { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 0.3s ease; }
+    .gauge-val { font-size: 0.96rem; font-weight: 700; color: var(--navy); margin-top: -50px; position: relative; }
+    .gauge-lbl { font-size: 0.67rem; color: var(--muted); margin-top: 30px; }
+    .pin-banner {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      font-size: 0.68rem;
+      padding: 4px 7px;
+      border-radius: 5px;
+      margin-bottom: 6px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pin-banner.show { display: flex; }
+    table.site-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.67rem;
+    }
+    table.site-tbl th {
+      text-align: left;
+      font-weight: 700;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding: 3px 2px;
+      font-size: 0.64rem;
+    }
+    table.site-tbl th.num, table.site-tbl td.num { text-align: right; }
+    table.site-tbl tr.site-row { cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+    table.site-tbl tr.site-row:hover { background: #eef6fb; }
+    table.site-tbl tr.site-row.selected { background: #dbeafe; font-weight: 600; }
+    table.site-tbl td { padding: 3.5px 2px; vertical-align: middle; }
+    table.site-tbl tr.nodev-row {
+      background: #f1f5f9;
+      color: #475569;
+      font-style: italic;
+      border-top: 1px dashed #94a3b8;
+    }
+    .badge-mills {
+      display: inline-block;
+      font-size: 0.58rem;
+      font-weight: 700;
+      padding: 0px 4px;
+      border-radius: 3px;
+      background: #fef3c7;
+      color: #92400e;
+      margin-left: 2px;
+    }
+    .badge-add {
+      color: var(--coral);
+      font-weight: 700;
+    }
+    .badge-inc {
+      font-size: 0.58rem;
+      color: #7c2d12;
+      background: #ffedd5;
+      padding: 0 3px;
+      border-radius: 3px;
+    }
+    .delta-up { color: #0f766e; font-weight: 700; }
+    .delta-dn { color: #c2410c; font-weight: 700; }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+      font-size: 0.70rem;
+      background: var(--soft);
+      padding: 7px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      margin-bottom: 7px;
+    }
+    .util-row {
+      display: flex;
+      gap: 4px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+    .util-chip {
+      font-size: 0.64rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      font-weight: 600;
+    }
+    select {
+      width: 100%;
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: #fff;
+      font-size: 0.72rem;
+      margin-bottom: 6px;
+    }
+    .check-label { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; cursor: pointer; margin-bottom: 4px; }
+    .route-metrics {
+      margin-top: 5px;
+      font-size: 0.70rem;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .delay-badge {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.68rem;
+      background: #ffedd5;
+      color: var(--coral);
+      margin-left: 4px;
+    }
+    .legend {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.69rem;
+      line-height: 1.5;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+    .legend i {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+      vertical-align: middle;
+      border: 1px solid #64748b;
+    }
+    .legend .line-swatch {
+      display: inline-block;
+      width: 16px;
+      height: 0;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .btn-sm {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.67rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-sm:hover { background: var(--soft); }
+    .status-foot {
+      font-size: 0.68rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+    .caveat-note {
+      font-size: 0.65rem;
+      color: #64748b;
+      line-height: 1.35;
+    }
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 1fr; grid-template-rows: 52vh auto; height: auto; }
+      #map { height: 52vh; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <header>
+      <h1>Council Bluffs Data Center Siting SDSS</h1>
+      <p class="subtitle">GTECH 361 &bull; Pottawattamie &amp; Mills Counties (Iowa DOT Limit)</p>
+      <div class="pill-row">
+        <span id="modePill" class="mode-pill">Detecting backend...</span>
+        <span class="spec-pill">Fixed 50 MW &bull; 10.0 ac &bull; 15 m</span>
+      </div>
+    </header>
+
+    <!-- 1. Stakeholder Archetypes -->
+    <section class="card">
+      <h2>1. Stakeholder Profiles</h2>
+      <div class="preset-grid" id="presetGrid"></div>
+    </section>
+
+    <!-- 2. MCDA Weights & Aggregation Rule -->
+    <section class="card">
+      <h2>
+        <span>2. MCDA Criteria &amp; Rule</span>
+        <button id="btnPin" class="pin-btn" type="button">Pin Scenario</button>
+      </h2>
+      <div class="method-row">
+        <label><input type="radio" name="mcdaMethod" value="wlc" checked /> WLC</label>
+        <label><input type="radio" name="mcdaMethod" value="fuzzy_and" /> Fuzzy-AND</label>
+        <label><input type="radio" name="mcdaMethod" value="fuzzy_gamma" /> Fuzzy-GAMMA (&gamma;=0.7)</label>
+      </div>
+      <div id="sliderBox">
+        <div class="slider-row">
+          <div class="slider-head"><span>Residential Separation Gain &amp; Buffer</span><strong id="lblSep">25.0%</strong></div>
+          <input id="slSep" type="range" min="0" max="100" value="25" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Land Efficiency (Low Added Acres)</span><strong id="lblLand">15.0%</strong></div>
+          <input id="slLand" type="range" min="0" max="100" value="15" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Environmental &amp; Terrain Avoidance</span><strong id="lblEnv">20.0%</strong></div>
+          <input id="slEnv" type="range" min="0" max="100" value="20" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Power &amp; Street Proximity</span><strong id="lblInfra">20.0%</strong></div>
+          <input id="slInfra" type="range" min="0" max="100" value="20" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>30-Min Worker Access (IA/NE)</span><strong id="lblWork">20.0%</strong></div>
+          <input id="slWork" type="range" min="0" max="100" value="20" />
+        </div>
+      </div>
+      <div class="weight-bar">
+        <span class="weight-sum" id="weightSum">Normalized Sum: 1.0000 (Valid)</span>
+        <span style="font-size:0.68rem; color:var(--muted);">Min Score: <strong id="lblMinScore">0.00</strong></span>
+      </div>
+      <input id="slMinScore" type="range" min="0" max="99" value="0" style="margin-top:3px;" />
+    </section>
+
+    <!-- 3. Live Multi-Criteria Scorecard & Site Table -->
+    <section class="card">
+      <h2>
+        <span>3. Live Scorecard &amp; Trade-Offs</span>
+        <button id="btnZoomAll" class="btn-sm" type="button">Reset View</button>
+      </h2>
+      <div id="pinBanner" class="pin-banner">
+        <span id="pinText">Pinned: --</span>
+        <button id="btnClearPin" class="btn-sm" type="button" style="padding:1px 5px;">Clear</button>
+      </div>
+      <div class="gauges">
+        <div class="gauge-box">
+          <svg viewBox="0 0 100 100">
+            <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+            <circle id="gaugeMeanArc" class="gauge-fg" stroke="#0f766e" cx="50" cy="50" r="40"></circle>
+          </svg>
+          <div class="gauge-val" id="gaugeMeanVal">--</div>
+          <div class="gauge-lbl">Shortlist Mean Score</div>
+        </div>
+        <div class="gauge-box">
+          <svg viewBox="0 0 100 100">
+            <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+            <circle id="gaugeHighArc" class="gauge-fg" stroke="#14365d" cx="50" cy="50" r="40"></circle>
+          </svg>
+          <div class="gauge-val" id="gaugeHighVal">--</div>
+          <div class="gauge-lbl">High Suitability (&ge;0.65)</div>
+        </div>
+      </div>
+      <table class="site-tbl">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Site</th>
+            <th class="num">Score</th>
+            <th class="num">&Delta;Rk</th>
+            <th class="num">+Sep</th>
+            <th class="num">+Ac</th>
+            <th class="num">Workers</th>
+          </tr>
+        </thead>
+        <tbody id="siteTableBody"></tbody>
+      </table>
+      <div class="caveat-note" style="margin-top:5px;">
+        Click any site row to inspect Baseline vs. Wider 10.0 ac layouts and 30-min workforce reach. Mills Co. A-2 (242.92 ac) shown on map as rezoning-required context only.
+      </div>
+    </section>
+
+    <!-- 4. Selected Site Layout & Workforce Routing -->
+    <section class="card">
+      <h2>4. Layout &amp; Workforce Routing Inspector</h2>
+      <div id="siteDetailBox" class="detail-grid">
+        <div><strong>Select a site</strong></div><div>Click map or table row</div>
+      </div>
+      <div class="util-row" id="utilityChips">
+        <span class="util-chip">Power: Unconfirmed</span>
+        <span class="util-chip">Water: Unconfirmed</span>
+        <span class="util-chip">Sewer: Unconfirmed</span>
+      </div>
+      <div style="margin-top:8px;">
+        <label style="font-size:0.68rem; font-weight:700; color:var(--muted); display:block; margin-bottom:2px;">Inbound Omaha / Regional Origin</label>
+        <select id="originSelect">
+          <option value="downtown_omaha">Downtown Omaha, NE &rarr; Selected Site</option>
+          <option value="south_omaha">South Omaha, NE &rarr; CB01/CB02/CB04/CB09</option>
+          <option value="bellevue">Bellevue, NE &rarr; CB01/CB02/CB04/CB09</option>
+          <option value="west_omaha">West Omaha, NE &rarr; CB01/CB02/CB04/CB09</option>
+        </select>
+        <label class="check-label">
+          <input id="chkCloseBridge" type="checkbox" /> Simulate I-480 Bridge Closure Detour
+        </label>
+        <div class="route-metrics" id="routeMetrics">Select a site to display 30-min catchment and Missouri River route.</div>
+      </div>
+    </section>
+
+    <div class="status-foot">
+      <span id="statusMsg">Initializing...</span>
+      <span id="latencyMsg"></span>
+    </div>
+  </aside>
+  <main id="map"></main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// === 1. Stakeholder Presets (6 proposal profiles + Balanced + Strict Floor) ===
+const PRESETS = [
+  { id: "balanced",    name: "Balanced",          w: [25, 15, 20, 20, 20], method: "wlc" },
+  { id: "developers",  name: "Developers",        w: [5, 30, 10, 35, 20],  method: "wlc" },
+  { id: "residents",   name: "Residents",         w: [55, 5, 20, 10, 10],  method: "wlc" },
+  { id: "ej",          name: "EJ Advocates",      w: [45, 5, 35, 5, 10],   method: "wlc" },
+  { id: "utilities",   name: "Utilities",         w: [5, 10, 25, 50, 10],  method: "wlc" },
+  { id: "local_gov",   name: "Local Gov.",        w: [20, 20, 25, 15, 20], method: "wlc" },
+  { id: "workers",     name: "Workers & Unions",  w: [10, 10, 10, 15, 55], method: "wlc" },
+  { id: "fuzzy_floor", name: "Strict Floor (AND)", w: [20, 20, 20, 20, 20], method: "fuzzy_and" }
+];
+
+const ORIGINS = {
+  downtown_omaha: { label: "Downtown Omaha, NE", coord: [-95.9345, 41.2565] },
+  south_omaha:    { label: "South Omaha, NE",    coord: [-95.9460, 41.2090] },
+  bellevue:       { label: "Bellevue, NE",       coord: [-95.8908, 41.1544] },
+  west_omaha:     { label: "West Omaha, NE",     coord: [-96.1050, 41.2580] }
+};
+
+let appMode = "static_github";
+let staticBaseFeatures = null;
+let staticLayoutsGeojson = null;
+let staticIsoCache = {};
+let staticRoutesCache = {};
+let siteLayerById = {};
+let currentFeatures = [];
+let selectedSiteId = "CB01";
+let pinnedScenario = null; // { label, ranks: {CB01: 1, ...} }
+let activeOriginCoord = [...ORIGINS.downtown_omaha.coord];
+let debounceTimer = null;
+
+// === 2. Leaflet Map Setup (Free No-API-Key Basemaps) ===
+const map = L.map("map", { preferCanvas: true }).setView([41.225, -95.845], 11);
+
+const esriGray = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+  { attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ", maxZoom: 18 }
+).addTo(map);
+
+const esriSat = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  { attribution: "Tiles &copy; Esri &mdash; Maxar, Earthstar Geographics", maxZoom: 19 }
+);
+
+const osmTiles = L.tileLayer(
+  "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }
+);
+
+const contextGroup = L.layerGroup().addTo(map);
+const isoGroup = L.layerGroup().addTo(map);
+const sitesGroup = L.layerGroup().addTo(map);
+const layoutsGroup = L.layerGroup().addTo(map);
+const routeGroup = L.layerGroup().addTo(map);
+
+L.control.layers(
+  { "Esri Light Gray": esriGray, "Esri Aerial Imagery": esriSat, "OpenStreetMap": osmTiles },
+  {
+    "Boundary & Context": contextGroup,
+    "30-Min Catchment": isoGroup,
+    "Shortlisted Sites (10)": sitesGroup,
+    "Baseline vs. Wider Layouts": layoutsGroup,
+    "Omaha-Site Route": routeGroup
+  },
+  { collapsed: true }
+).addTo(map);
+
+// ColorBrewer Color-Blind-Safe Sequential YlGnBu Palette
+function getScoreColor(s) {
+  return s >= 0.75 ? "#084081" :
+         s >= 0.65 ? "#2b8cbe" :
+         s >= 0.45 ? "#4eb3d3" :
+         s >= 0.30 ? "#a8ddb5" : "#f0f9e8";
+}
+
+const legend = L.control({ position: "bottomright" });
+legend.onAdd = () => {
+  const div = L.DomUtil.create("div", "legend");
+  div.innerHTML =
+    "<strong>Suitability Score</strong><br>" +
+    `<i style="background:#084081"></i>0.75 – 1.00 (High)<br>` +
+    `<i style="background:#2b8cbe"></i>0.65 – 0.74<br>` +
+    `<i style="background:#4eb3d3"></i>0.45 – 0.64<br>` +
+    `<i style="background:#a8ddb5"></i>0.30 – 0.44<br>` +
+    `<i style="background:#f0f9e8"></i>0.00 – 0.29<br>` +
+    `<hr style="border:none;border-top:1px solid #cbd5e1;margin:4px 0;">` +
+    `<span class="line-swatch" style="border-top:3px dashed #0f766e;"></span>Baseline 10 ac footprint<br>` +
+    `<span class="line-swatch" style="border-top:3px solid #14365d;"></span>Wider 10 ac footprint<br>` +
+    `<i style="background:#fef3c7;border-color:#b45309;"></i>Mills A-2 (rezoning context)<br>` +
+    `<span class="line-swatch" style="border-top:3px solid #0f766e;"></span>Normal / <span style="color:#c2410c;">- - I-480 Detour</span>`;
+  return div;
+};
+legend.addTo(map);
+
+// === 3. DOM Refs & Weight Normalization ===
+const slSep   = document.getElementById("slSep");
+const slLand  = document.getElementById("slLand");
+const slEnv   = document.getElementById("slEnv");
+const slInfra = document.getElementById("slInfra");
+const slWork  = document.getElementById("slWork");
+const slMin   = document.getElementById("slMinScore");
+
+function getCurrentParams() {
+  const method = document.querySelector('input[name="mcdaMethod"]:checked').value;
+  const raw = [Number(slSep.value), Number(slLand.value), Number(slEnv.value), Number(slInfra.value), Number(slWork.value)];
+  const sum = raw.reduce((a, b) => a + b, 0) || 1;
+  const w0 = +(raw[0] / sum).toFixed(4);
+  const w1 = +(raw[1] / sum).toFixed(4);
+  const w2 = +(raw[2] / sum).toFixed(4);
+  const w3 = +(raw[3] / sum).toFixed(4);
+  const w4 = +(1.0 - w0 - w1 - w2 - w3).toFixed(4);
+  const minScore = +(Number(slMin.value) / 100).toFixed(2);
+
+  document.getElementById("lblSep").textContent   = (w0 * 100).toFixed(1) + "%";
+  document.getElementById("lblLand").textContent  = (w1 * 100).toFixed(1) + "%";
+  document.getElementById("lblEnv").textContent   = (w2 * 100).toFixed(1) + "%";
+  document.getElementById("lblInfra").textContent = (w3 * 100).toFixed(1) + "%";
+  document.getElementById("lblWork").textContent  = (w4 * 100).toFixed(1) + "%";
+  document.getElementById("lblMinScore").textContent = minScore.toFixed(2);
+
+  const weightsDisabled = method !== "wlc";
+  document.getElementById("sliderBox").style.opacity = weightsDisabled ? "0.45" : "1";
+  const wtSum = w0 + w1 + w2 + w3 + w4;
+  document.getElementById("weightSum").textContent =
+    method === "fuzzy_and"
+      ? "Fuzzy-AND: min(5 factors) - weights ignored"
+      : method === "fuzzy_gamma"
+        ? "Fuzzy-GAMMA (γ=0.7): compromise operator"
+        : `Normalized Sum: ${wtSum.toFixed(4)} (Valid)`;
+
+  return { w_sep: w0, w_land: w1, w_env: w2, w_infra: w3, w_work: w4, min_score: minScore, method };
+}
+
+// === 4. Client-Side MCDA Engine (Exact 4-Decimal Parity with PostGIS fn_score_cb_mcda) ===
+function computeStaticScores(baseFeatures, params) {
+  const scored = baseFeatures.map((feat) => {
+    const p = feat.properties;
+    const fs = [p.f_separation, p.f_land_eff, p.f_env_hazard, p.f_infra_prox, p.f_workforce];
+    let raw;
+    if (params.method === "fuzzy_and") {
+      raw = Math.min(...fs);
+    } else if (params.method === "fuzzy_gamma") {
+      const muProd = fs.reduce((acc, v) => acc * v, 1.0);
+      const muSum = 1.0 - fs.reduce((acc, v) => acc * (1.0 - v), 1.0);
+      raw = Math.pow(muSum, 0.7) * Math.pow(muProd, 0.3);
+    } else {
+      raw = p.f_separation * params.w_sep +
+            p.f_land_eff * params.w_land +
+            p.f_env_hazard * params.w_env +
+            p.f_infra_prox * params.w_infra +
+            p.f_workforce * params.w_work;
+    }
+    const sdss_score = Math.round(raw * 10000) / 10000;
+    return { ...feat, properties: { ...p, sdss_score } };
+  });
+
+  // Overall RANK()
+  const sortedAll = [...scored].sort((a, b) =>
+    b.properties.sdss_score - a.properties.sdss_score ||
+    a.properties.unit_id.localeCompare(b.properties.unit_id)
+  );
+  let prev = null, rank = 0;
+  sortedAll.forEach((f, idx) => {
+    if (f.properties.sdss_score !== prev) { rank = idx + 1; prev = f.properties.sdss_score; }
+    f.properties.overall_rank = rank;
+  });
+
+  // County RANK()
+  const byC = {};
+  sortedAll.forEach((f) => (byC[f.properties.county_name] ||= []).push(f));
+  Object.values(byC).forEach((arr) => {
+    let cp = null, cr = 0;
+    arr.forEach((f, idx) => {
+      if (f.properties.sdss_score !== cp) { cr = idx + 1; cp = f.properties.sdss_score; }
+      f.properties.county_rank = cr;
+    });
+  });
+
+  return {
+    type: "FeatureCollection",
+    features: sortedAll.filter((f) => f.properties.sdss_score >= params.min_score)
+  };
+}
+
+// === 5. Scorecard & Map Rendering ===
+function setGauge(arcId, valId, ratio01) {
+  const r = 40, circ = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(1, ratio01));
+  const arc = document.getElementById(arcId);
+  arc.style.strokeDasharray = circ;
+  arc.style.strokeDashoffset = circ * (1 - clamped);
+  document.getElementById(valId).textContent = (clamped * 100).toFixed(1) + "%";
+}
+
+function renderScorecard(features) {
+  const tbody = document.getElementById("siteTableBody");
+  if (!features.length) {
+    setGauge("gaugeMeanArc", "gaugeMeanVal", 0);
+    setGauge("gaugeHighArc", "gaugeHighVal", 0);
+    tbody.innerHTML =
+      `<tr><td colspan="7" style="text-align:center;color:#64748b;padding:8px;">No sites meet the minimum score filter.</td></tr>` +
+      `<tr class="nodev-row"><td>—</td><td>No-Development Ref.</td><td class="num">N/A</td><td class="num">—</td><td class="num">0.0 m</td><td class="num">0.00</td><td class="num">0</td></tr>`;
+    return;
+  }
+  const meanScore = features.reduce((a, f) => a + f.properties.sdss_score, 0) / features.length;
+  const highShare = features.filter((f) => f.properties.sdss_score >= 0.65).length / features.length;
+  setGauge("gaugeMeanArc", "gaugeMeanVal", meanScore);
+  setGauge("gaugeHighArc", "gaugeHighVal", highShare);
+
+  const rowsHtml = features.map((f) => {
+    const p = f.properties;
+    const isSel = p.unit_id === selectedSiteId ? " selected" : "";
+    const millsBadge = p.county_fips === "19129" ? `<span class="badge-mills">MILLS</span>` : "";
+    const shortName = p.unit_name.split(" - ")[1] || p.unit_name;
+    let deltaHtml = "—";
+    if (pinnedScenario && pinnedScenario.ranks[p.unit_id] !== undefined) {
+      const d = pinnedScenario.ranks[p.unit_id] - p.overall_rank;
+      deltaHtml = d > 0 ? `<span class="delta-up">&uarr;${d}</span>` :
+                  d < 0 ? `<span class="delta-dn">&darr;${Math.abs(d)}</span>` : "0";
+    }
+    const sepCell = p.sep_complete
+      ? `+${Number(p.sep_gain_m).toFixed(0)}m`
+      : `<span class="badge-inc" title="Search extends beyond 500 m Mills fringe">Inc.</span>`;
+    const addCell = Number(p.added_land_ac) > 0
+      ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)}</span>`
+      : "0.00";
+    return `<tr class="site-row${isSel}" data-uid="${p.unit_id}">
+      <td><strong>${p.overall_rank}</strong></td>
+      <td title="${p.unit_name} (${p.taxpin})">${p.unit_id}${millsBadge} <span style="color:var(--muted);">${shortName.slice(0, 15)}</span></td>
+      <td class="num"><strong>${Number(p.sdss_score).toFixed(3)}</strong></td>
+      <td class="num">${deltaHtml}</td>
+      <td class="num">${sepCell}</td>
+      <td class="num">${addCell}</td>
+      <td class="num">${Number(p.workers_30min).toLocaleString()}</td>
+    </tr>`;
+  }).join("");
+
+  const noDevRow = `<tr class="nodev-row">
+    <td>Ref</td>
+    <td>No-Development Reference (unscored)</td>
+    <td class="num">N/A</td>
+    <td class="num">—</td>
+    <td class="num">0.0 m</td>
+    <td class="num">0.00</td>
+    <td class="num">0 jobs</td>
+  </tr>`;
+
+  tbody.innerHTML = rowsHtml + noDevRow;
+  tbody.querySelectorAll("tr.site-row").forEach((tr) => {
+    tr.addEventListener("click", () => selectSite(tr.dataset.uid, true));
+  });
+}
+
+function renderSiteDetail(uid) {
+  const f = currentFeatures.find((x) => x.properties.unit_id === uid);
+  const box = document.getElementById("siteDetailBox");
+  const chips = document.getElementById("utilityChips");
+  if (!f) {
+    box.innerHTML = `<div><strong>${uid}</strong></div><div>Filtered out by min score.</div>`;
+    return;
+  }
+  const p = f.properties;
+  const sepInfo = p.sep_complete
+    ? `${Number(p.baseline_sep_m).toFixed(1)} &rarr; ${Number(p.wider_sep_m).toFixed(1)} m (<strong>+${Number(p.sep_gain_m).toFixed(1)} m</strong>)`
+    : `${Number(p.baseline_sep_m).toFixed(1)} &rarr; ${Number(p.wider_sep_m).toFixed(1)} m* <span class="badge-inc">Incomplete</span>`;
+  box.innerHTML =
+    `<div style="grid-column:1 / -1;"><strong>${p.unit_name}</strong> (${p.county_name} Co., ${p.zoning_code}, PIN <code>${p.taxpin}</code>)</div>` +
+    `<div><strong>Net Usable:</strong> ${Number(p.net_acres).toFixed(2)} ac (of ${Number(p.parcel_acres).toFixed(2)})</div>` +
+    `<div><strong>Slope (10m/30m):</strong> ${Number(p.slope_mean_pct).toFixed(2)}% / ${Number(p.slope_30m_pct).toFixed(2)}%</div>` +
+    `<div style="grid-column:1 / -1;"><strong>Layout Separation:</strong> ${sepInfo}</div>` +
+    `<div><strong>Added Land:</strong> ${Number(p.added_land_ac) > 0 ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)} ac</span>` : "0.00 ac (on-parcel)"}</div>` +
+    `<div><strong>Res. 500m / 1km:</strong> ${p.res500} / ${p.res1000} parcels</div>` +
+    `<div><strong>SFHA / NWI / PAD:</strong> ${Number(p.sfha_ac).toFixed(1)} / ${Number(p.wet_ac).toFixed(1)} / ${Number(p.pad_ac).toFixed(1)} ac</div>` +
+    `<div><strong>Tx Line:</strong> ${Number(p.tx_dist_m).toFixed(0)} m (${p.tx_volt_kv || "Unk."} kV)</div>` +
+    `<div style="grid-column:1 / -1;"><strong>30-Min Workers:</strong> ${Number(p.workers_30min).toLocaleString()} &plusmn;${Number(p.moe90_30min).toLocaleString()} (${p.tracts_30min} tracts, ${p.ne_tracts_30min} NE) &bull; &plusmn;15%: ${Number(p.workers_slow).toLocaleString()}–${Number(p.workers_fast).toLocaleString()}</div>`;
+  chips.innerHTML =
+    `<span class="util-chip">Power: ${p.utility_power}</span>` +
+    `<span class="util-chip">Water: ${p.utility_water}</span>` +
+    `<span class="util-chip">Sewer: ${p.utility_sewer}</span>`;
+}
+
+function renderScoreMap(fc) {
+  sitesGroup.clearLayers();
+  siteLayerById = {};
+  currentFeatures = fc.features;
+
+  L.geoJSON(fc, {
+    style: (feat) => {
+      const p = feat.properties;
+      const isSel = p.unit_id === selectedSiteId;
+      return {
+        fillColor: getScoreColor(p.sdss_score),
+        color: isSel ? "#b45309" : "#1e293b",
+        weight: isSel ? 3.2 : 1.4,
+        fillOpacity: 0.78
+      };
+    },
+    onEachFeature: (feat, layer) => {
+      const p = feat.properties;
+      siteLayerById[p.unit_id] = layer;
+      layer.bindTooltip(
+        `<strong>#${p.overall_rank} ${p.unit_name}</strong><br>` +
+        `County: ${p.county_name} (${p.zoning_code})<br>` +
+        `Score: <b>${Number(p.sdss_score).toFixed(4)}</b><br>` +
+        `Sep Gain: ${p.sep_complete ? "+" + Number(p.sep_gain_m).toFixed(1) + " m" : "Incomplete (>500m fringe)"}<br>` +
+        `Added Land: ${Number(p.added_land_ac).toFixed(2)} ac<br>` +
+        `Workers 30m: ${Number(p.workers_30min).toLocaleString()} &plusmn;${Number(p.moe90_30min).toLocaleString()}`,
+        { sticky: true }
+      );
+      layer.on("click", () => selectSite(p.unit_id, false));
+    }
+  }).addTo(sitesGroup);
+
+  renderScorecard(fc.features);
+  renderSiteDetail(selectedSiteId);
+}
+
+function renderLayouts(uid) {
+  layoutsGroup.clearLayers();
+  if (!staticLayoutsGeojson) return;
+  const sub = staticLayoutsGeojson.features.filter((f) => !uid || f.properties.unit_id === uid);
+  L.geoJSON({ type: "FeatureCollection", features: sub }, {
+    style: (feat) => {
+      const k = feat.properties.feature_kind;
+      if (k === "baseline") return { color: "#0f766e", weight: 2.5, dashArray: "6,4", fillColor: "#14b8a6", fillOpacity: 0.25 };
+      if (k === "wider") return { color: "#14365d", weight: 2.5, fillColor: "#1e40af", fillOpacity: 0.30 };
+      if (k === "adjoining_parcel") return { color: "#c2410c", weight: 2, dashArray: "4,3", fillColor: "#fb923c", fillOpacity: 0.22 };
+      if (k === "sep_line_baseline") return { color: "#0f766e", weight: 2, dashArray: "3,4" };
+      if (k === "sep_line_wider") return { color: "#14365d", weight: 2.2 };
+      return { color: "#64748b", weight: 1 };
+    },
+    onEachFeature: (feat, layer) => {
+      const p = feat.properties;
+      layer.bindTooltip(`<strong>${p.unit_id} ${p.label}</strong><br>${p.detail || ""}`, { sticky: true });
+    }
+  }).addTo(layoutsGroup);
+}
+
+async function loadContextAndLayouts() {
+  try {
+    const ctxUrl = appMode === "live_flask" ? "/api/context" : "./data/cb_context.geojson";
+    const layUrl = appMode === "live_flask" ? "/api/layouts" : "./data/cb_layouts.geojson";
+    const [ctxRes, layRes] = await Promise.all([fetch(ctxUrl), fetch(layUrl)]);
+    if (ctxRes.ok) {
+      const ctxGj = await ctxRes.json();
+      contextGroup.clearLayers();
+      L.geoJSON(ctxGj, {
+        style: (feat) => {
+          const lyr = feat.properties.layer;
+          if (lyr === "city_boundary") return { color: "#14365d", weight: 2.2, fillOpacity: 0, dashArray: "6,4" };
+          if (lyr === "mills_county") return { color: "#b45309", weight: 1.6, fillOpacity: 0, dashArray: "2,4" };
+          if (lyr === "mills_a2_context") return { color: "#b45309", weight: 1.4, fillColor: "#fde68a", fillOpacity: 0.40 };
+          if (lyr === "qualifying_parcels") return { color: "#64748b", weight: 0.7, fillColor: "#cbd5e1", fillOpacity: 0.28 };
+          return { color: "#64748b", weight: 1, fillOpacity: 0.1 };
+        },
+        onEachFeature: (feat, layer) => {
+          if (feat.properties.layer === "mills_a2_context") {
+            layer.bindTooltip(`<strong>${feat.properties.label}</strong><br>${feat.properties.note}`, { sticky: true });
+          }
+        }
+      }).addTo(contextGroup);
+    }
+    if (layRes.ok) {
+      staticLayoutsGeojson = await layRes.json();
+      renderLayouts(selectedSiteId);
+    }
+  } catch (_) {}
+}
+
+async function loadIsochrone(uid) {
+  try {
+    let feat;
+    if (appMode === "live_flask") {
+      const r = await fetch(`/api/isochrone/${uid}`);
+      if (!r.ok) return;
+      feat = await r.json();
+    } else {
+      feat = staticIsoCache[uid];
+      if (!feat) return;
+    }
+    isoGroup.clearLayers();
+    L.geoJSON(feat, {
+      style: { color: "#0369a1", weight: 1.5, fillColor: "#38bdf8", fillOpacity: 0.12 }
+    }).bindTooltip(
+      `<strong>${uid} 30-Min Inbound Catchment</strong><br>${Number(feat.properties.workers_30min).toLocaleString()} &plusmn;${Number(feat.properties.moe90_30min).toLocaleString()} workers<br>${feat.properties.tracts_30min} tracts (${feat.properties.ne_tracts_30min} NE) &bull; ${feat.properties.area_sq_mi} sq mi`
+    ).addTo(isoGroup);
+  } catch (_) {}
+}
+
+async function refreshRoute() {
+  const originKey = document.getElementById("originSelect").value;
+  const closeBridge = document.getElementById("chkCloseBridge").checked;
+  const siteFeat = currentFeatures.find((x) => x.properties.unit_id === selectedSiteId)
+    || (staticBaseFeatures && staticBaseFeatures.find((x) => x.properties.unit_id === selectedSiteId));
+  const box = document.getElementById("routeMetrics");
+  if (!siteFeat) return;
+  const dlon = siteFeat.properties.entrance_lon;
+  const dlat = siteFeat.properties.entrance_lat;
+
+  try {
+    let normData, actData;
+    if (appMode === "live_flask") {
+      const mk = (cb) => `/api/route?lon1=${activeOriginCoord[0]}&lat1=${activeOriginCoord[1]}&lon2=${dlon}&lat2=${dlat}&close_bridge=${cb}`;
+      const rN = await fetch(mk(false));
+      normData = await rN.json();
+      if (!rN.ok) throw new Error(normData.error);
+      if (closeBridge) {
+        const rD = await fetch(mk(true));
+        actData = await rD.json();
+        if (!rD.ok) throw new Error(actData.error);
+      } else {
+        actData = normData;
+      }
+    } else {
+      const keyN = `${originKey}_${selectedSiteId}_false`;
+      const keyD = `${originKey}_${selectedSiteId}_${closeBridge}`;
+      normData = staticRoutesCache[keyN];
+      actData = staticRoutesCache[keyD];
+      if (!normData || !actData) {
+        routeGroup.clearLayers();
+        box.innerHTML = `<span style="color:var(--muted);">Static route pre-computed for Downtown Omaha &rarr; all sites and all origins &rarr; CB01/CB02/CB04/CB09. Switch to live Flask for arbitrary origins.</span>`;
+        return;
+      }
+    }
+
+    routeGroup.clearLayers();
+    L.geoJSON(normData.geojson, { style: { color: "#0f766e", weight: 4.5, opacity: 0.85 } }).addTo(routeGroup);
+    if (closeBridge) {
+      L.geoJSON(actData.geojson, { style: { color: "#c2410c", weight: 4, dashArray: "7,6", opacity: 0.95 } }).addTo(routeGroup);
+    }
+
+    const dragOk = appMode === "live_flask";
+    const mOrig = L.marker([activeOriginCoord[1], activeOriginCoord[0]], { draggable: dragOk })
+      .bindPopup("Origin (drag in Live mode)").addTo(routeGroup);
+    L.circleMarker([dlat, dlon], { radius: 6, color: "#14365d", fillColor: "#facc15", fillOpacity: 1, weight: 2 })
+      .bindPopup(`${selectedSiteId} Verified Street Entrance`).addTo(routeGroup);
+    if (dragOk) {
+      mOrig.on("dragend", (e) => {
+        const ll = e.target.getLatLng();
+        activeOriginCoord = [+ll.lng.toFixed(5), +ll.lat.toFixed(5)];
+        refreshRoute();
+      });
+    }
+
+    const deltaMin = (actData.total_min - normData.total_min).toFixed(1);
+    const badge = closeBridge ? `<span class="delay-badge">+${deltaMin} min detour</span>` : "";
+    box.innerHTML =
+      `<strong>${actData.segments} segments &bull; ${actData.total_min.toFixed(1)} min</strong>${badge}<br>` +
+      `<span style="color:var(--muted);">Via: ${(actData.streets || []).slice(0, 5).join(", ")}</span>` +
+      (dragOk ? `<br><em style="color:var(--teal);font-size:0.65rem;">Tip: Drag the blue origin pin anywhere in IA/NE.</em>` : "");
+  } catch (err) {
+    box.innerHTML = `<span style="color:#991b1b;">Route error: ${err.message}</span>`;
+  }
+}
+
+function selectSite(uid, zoomTo) {
+  selectedSiteId = uid;
+  renderLayouts(uid);
+  renderScorecard(currentFeatures);
+  renderSiteDetail(uid);
+  // Refresh polygon outline emphasis
+  Object.entries(siteLayerById).forEach(([k, lyr]) => {
+    lyr.setStyle({
+      color: k === uid ? "#b45309" : "#1e293b",
+      weight: k === uid ? 3.2 : 1.4
+    });
+  });
+  if (zoomTo && siteLayerById[uid]) {
+    map.fitBounds(siteLayerById[uid].getBounds(), { padding: [70, 70], maxZoom: 15 });
+  }
+  loadIsochrone(uid);
+  refreshRoute();
+}
+
+async function refreshScores() {
+  const params = getCurrentParams();
+  const t0 = performance.now();
+  try {
+    let fc;
+    if (appMode === "live_flask") {
+      const qs = new URLSearchParams(params);
+      const r = await fetch(`/api/score?${qs}`);
+      fc = await r.json();
+      if (!r.ok) throw new Error(fc.error || `HTTP ${r.status}`);
+    } else {
+      fc = computeStaticScores(staticBaseFeatures, params);
+    }
+    renderScoreMap(fc);
+    document.getElementById("statusMsg").textContent = `${fc.features.length} sites (${params.method.toUpperCase()})`;
+    document.getElementById("latencyMsg").textContent = `${(performance.now() - t0).toFixed(0)} ms`;
+  } catch (err) {
+    document.getElementById("statusMsg").textContent = `Error: ${err.message}`;
+  }
+}
+
+function scheduleRefresh() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(refreshScores, appMode === "live_flask" ? 160 : 15);
+}
+
+// === 6. Wire Controls ===
+const presetGrid = document.getElementById("presetGrid");
+PRESETS.forEach((p, idx) => {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "preset-btn" + (idx === 0 ? " active" : "");
+  btn.textContent = p.name;
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    slSep.value = p.w[0]; slLand.value = p.w[1]; slEnv.value = p.w[2]; slInfra.value = p.w[3]; slWork.value = p.w[4];
+    document.querySelector(`input[name="mcdaMethod"][value="${p.method}"]`).checked = true;
+    refreshScores();
+  });
+  presetGrid.appendChild(btn);
+});
+
+[slSep, slLand, slEnv, slInfra, slWork, slMin].forEach((el) => el.addEventListener("input", scheduleRefresh));
+document.querySelectorAll('input[name="mcdaMethod"]').forEach((r) => r.addEventListener("change", refreshScores));
+document.getElementById("originSelect").addEventListener("change", (e) => {
+  activeOriginCoord = [...ORIGINS[e.target.value].coord];
+  refreshRoute();
+});
+document.getElementById("chkCloseBridge").addEventListener("change", refreshRoute);
+document.getElementById("btnZoomAll").addEventListener("click", () => {
+  map.setView([41.225, -95.845], 11);
+});
+
+document.getElementById("btnPin").addEventListener("click", () => {
+  const activeBtn = document.querySelector(".preset-btn.active");
+  const m = document.querySelector('input[name="mcdaMethod"]:checked').value;
+  const ranks = {};
+  currentFeatures.forEach((f) => { ranks[f.properties.unit_id] = f.properties.overall_rank; });
+  pinnedScenario = { label: activeBtn ? activeBtn.textContent : m.toUpperCase(), ranks };
+  document.getElementById("pinText").textContent = `Pinned baseline: ${pinnedScenario.label}`;
+  document.getElementById("pinBanner").classList.add("show");
+  document.getElementById("btnPin").classList.add("pinned");
+  renderScorecard(currentFeatures);
+});
+document.getElementById("btnClearPin").addEventListener("click", () => {
+  pinnedScenario = null;
+  document.getElementById("pinBanner").classList.remove("show");
+  document.getElementById("btnPin").classList.remove("pinned");
+  renderScorecard(currentFeatures);
+});
+
+async function initApp() {
+  const pill = document.getElementById("modePill");
+  const forceStatic = new URLSearchParams(window.location.search).get("mode") === "static";
+  if (!forceStatic) {
+    try {
+      const h = await fetch("/api/health");
+      if (h.ok) appMode = "live_flask";
+    } catch (_) { appMode = "static_github"; }
+  }
+  if (appMode === "live_flask") {
+    pill.textContent = "LIVE: PostGIS + pgRouting (Flask API)";
+    pill.classList.add("live");
+  } else {
+    pill.textContent = "STATIC: GitHub Pages (Client-Side MCDA)";
+    const [bRes, iRes, rRes] = await Promise.all([
+      fetch("./data/cb_sites_base.geojson"),
+      fetch("./data/cb_isochrones.json"),
+      fetch("./data/cb_routes_scenarios.json")
+    ]);
+    if (!bRes.ok) {
+      pill.textContent = "Missing static export - run export_static.py";
+      pill.classList.add("error");
+      return;
+    }
+    staticBaseFeatures = (await bRes.json()).features;
+    staticIsoCache = iRes.ok ? await iRes.json() : {};
+    staticRoutesCache = rRes.ok ? await rRes.json() : {};
+  }
+  await Promise.all([refreshScores(), loadContextAndLayouts()]);
+  await Promise.all([loadIsochrone(selectedSiteId), refreshRoute()]);
+}
+
+initApp();
+</script>
+</body>
+</html>
