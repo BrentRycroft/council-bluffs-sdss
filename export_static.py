@@ -182,17 +182,15 @@ def main():
             """)
             write_json(DATA_DIR / "cb_isochrones.json", cur.fetchone()[0])
 
-            # 5. Pre-computed Omaha->Site routes (normal + I-480 bridge closed) for representative origins & sites
-            # Export Downtown Omaha -> ALL 10 sites + other 3 origins -> CB01, CB02, CB04 & CB09 (keeps static JSON lean)
+            # 5. Pre-computed Omaha/Bellevue->Site routes (normal + I-480 bridge closed)
+            # Export all 4 origins x all 10 sites x 2 bridge states (80 routes total)
             routes = {}
             pairs = []
             for f in base_fc["features"]:
                 p = f["properties"]
                 uid = p["unit_id"]
-                pairs.append(("downtown_omaha", uid, p["entrance_lon"], p["entrance_lat"]))
-                if uid in ("CB01", "CB02", "CB04", "CB09"):
-                    for ok in ("south_omaha", "bellevue", "west_omaha"):
-                        pairs.append((ok, uid, p["entrance_lon"], p["entrance_lat"]))
+                for ok in ("downtown_omaha", "south_omaha", "bellevue", "west_omaha"):
+                    pairs.append((ok, uid, p["entrance_lon"], p["entrance_lat"]))
 
             for ok, uid, dlon, dlat in pairs:
                 _, olon, olat = ORIGINS[ok]

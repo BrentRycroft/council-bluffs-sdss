@@ -1035,9 +1035,9 @@
         <label for="originSelect" style="font-size:0.66rem; font-weight:700; color:var(--muted); display:block; margin:5px 0 2px 0;">Commute Starting Point</label>
         <select id="originSelect">
           <option value="downtown_omaha">Downtown Omaha, NE</option>
-          <option value="south_omaha">South Omaha, NE (top 4 sites)</option>
-          <option value="bellevue">Bellevue, NE (top 4 sites)</option>
-          <option value="west_omaha">West Omaha, NE (top 4 sites)</option>
+          <option value="south_omaha">South Omaha, NE</option>
+          <option value="bellevue">Bellevue, NE</option>
+          <option value="west_omaha">West Omaha, NE</option>
         </select>
         <label class="check-label" title="Close the I-480 Missouri River bridge to see whether workers must detour to another crossing">
           <input id="chkCloseBridge" type="checkbox" />
@@ -1634,7 +1634,7 @@ async function loadIsochrone(uid) {
   } catch (_) {}
 }
 
-async function refreshRoute() {
+async function refreshRoute(fitRoute = false) {
   const originKey = document.getElementById("originSelect").value;
   const closeBridge = document.getElementById("chkCloseBridge").checked;
   const siteFeat = currentFeatures.find((x) => x.properties.unit_id === selectedSiteId)
@@ -1665,7 +1665,7 @@ async function refreshRoute() {
       actData = staticRoutesCache[keyD];
       if (!normData || !actData) {
         routeGroup.clearLayers();
-        box.innerHTML = `<span style="color:var(--muted);">Pre-computed static routes cover Downtown Omaha &rarr; all sites and all origins &rarr; CB01, CB02, CB04, and CB09. Choose Live Database Mode for custom starting points.</span>`;
+        box.innerHTML = `<span style="color:var(--muted);">Pre-computed route unavailable for this selection.</span>`;
         return;
       }
     }
@@ -1673,9 +1673,10 @@ async function refreshRoute() {
     const deltaRaw = actData.total_min - normData.total_min;
     const hasDetour = closeBridge && deltaRaw >= 0.05;
     routeGroup.clearLayers();
-    L.geoJSON(normData.geojson, { style: { color: "#0f766e", weight: 4.5, opacity: 0.85 } }).addTo(routeGroup);
+    const normLayer = L.geoJSON(normData.geojson, { style: { color: "#0f766e", weight: 4.5, opacity: 0.85 } }).addTo(routeGroup);
+    let detourLayer = null;
     if (hasDetour) {
-      L.geoJSON(actData.geojson, { style: { color: "#c2410c", weight: 4, dashArray: "7,6", opacity: 0.95 } }).addTo(routeGroup);
+      detourLayer = L.geoJSON(actData.geojson, { style: { color: "#c2410c", weight: 4, dashArray: "7,6", opacity: 0.95 } }).addTo(routeGroup);
     }
 
     const dragOk = appMode === "live_flask";
@@ -1683,11 +1684,18 @@ async function refreshRoute() {
       .bindPopup(dragOk ? "Starting Point (drag anywhere in IA/NE)" : "Omaha Starting Point").addTo(routeGroup);
     L.circleMarker([dlat, dlon], { radius: 6, color: "#14365d", fillColor: "#facc15", fillOpacity: 1, weight: 2 })
       .bindPopup(`${selectedSiteId} Verified Street Entrance`).addTo(routeGroup);
+    if (fitRoute === true) {
+      const bounds = normLayer.getBounds();
+      if (detourLayer && detourLayer.getBounds().isValid()) bounds.extend(detourLayer.getBounds());
+      bounds.extend([activeOriginCoord[1], activeOriginCoord[0]]);
+      bounds.extend([dlat, dlon]);
+      if (bounds.isValid()) map.fitBounds(bounds, { padding: [45, 45], maxZoom: 13 });
+    }
     if (dragOk) {
       mOrig.on("dragend", (e) => {
         const ll = e.target.getLatLng();
         activeOriginCoord = [+ll.lng.toFixed(5), +ll.lat.toFixed(5)];
-        refreshRoute();
+        refreshRoute(false);
       });
     }
 
@@ -1721,7 +1729,7 @@ function selectSite(uid, zoomTo) {
     map.fitBounds(siteLayerById[uid].getBounds(), { padding: [70, 70], maxZoom: 15 });
   }
   loadIsochrone(uid);
-  refreshRoute();
+  refreshRoute(false);
 }
 
 async function refreshScores() {
@@ -1793,9 +1801,9 @@ document.querySelectorAll('input[name="mcdaMethod"]').forEach((r) => r.addEventL
 
 document.getElementById("originSelect").addEventListener("change", (e) => {
   activeOriginCoord = [...ORIGINS[e.target.value].coord];
-  refreshRoute();
+  refreshRoute(true);
 });
-document.getElementById("chkCloseBridge").addEventListener("change", refreshRoute);
+document.getElementById("chkCloseBridge").addEventListener("change", () => refreshRoute(false));
 document.getElementById("btnZoomAll").addEventListener("click", () => {
   map.fitBounds(DEFAULT_BOUNDS, { padding: [24, 24] });
 });
