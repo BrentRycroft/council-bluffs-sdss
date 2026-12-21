@@ -1013,7 +1013,7 @@
         <tbody id="siteTableBody"></tbody>
       </table>
       <div class="caveat-note">
-        Click any row or colored parcel on the map to zoom into its building footprints and Omaha commute. Yellow Mills County A-2 parcel (242.92 ac) is shown as rezoning-required context only.
+        Click any row or colored parcel on the map to zoom into its building footprints and Omaha commute. Yellow Mills County farmland parcels (242.9 ac total) are shown for context only &mdash; click any yellow parcel to see why they need rezoning.
       </div>
     </section>
 
@@ -1248,7 +1248,7 @@ legend.onAdd = () => {
     `<div class="leg-sub">Footprints &amp; Context</div>` +
     `<span class="line-swatch" style="border-top:2.5px dashed #0f766e;"></span>Baseline 10 ac layout<br>` +
     `<span class="line-swatch" style="border-top:2.5px solid #14365d;"></span>Wider 10 ac layout<br>` +
-    `<i style="background:#fde68a;border-color:#b45309;"></i>Mills A-2 (rezoning only)<br>` +
+    `<i style="background:#fde68a;border-color:#b45309;"></i>Mills Co. farmland (needs rezoning)<br>` +
     `<span class="line-swatch" style="border-top:3px solid #0f766e;"></span>Normal route<br>` +
     `<span class="line-swatch" style="border-top:3px dashed #c2410c;"></span>I-480 closure detour` +
     `</div>`;
@@ -1555,19 +1555,46 @@ async function loadContextAndLayouts() {
     if (ctxRes.ok) {
       const ctxGj = await ctxRes.json();
       contextGroup.clearLayers();
-      L.geoJSON(ctxGj, {
+      const nonInteractiveFeatures = ctxGj.features.filter((f) => f.properties.layer !== "mills_a2_context");
+      const millsA2Features = ctxGj.features.filter((f) => f.properties.layer === "mills_a2_context");
+      const qualFeatures = nonInteractiveFeatures.filter((f) => f.properties.layer === "qualifying_parcels");
+      const borderFeatures = nonInteractiveFeatures.filter((f) => f.properties.layer !== "qualifying_parcels");
+
+      L.geoJSON({ type: "FeatureCollection", features: qualFeatures }, {
+        interactive: false,
+        style: () => ({ color: "#64748b", weight: 0.7, fillColor: "#cbd5e1", fillOpacity: 0.28 })
+      }).addTo(contextGroup);
+
+      L.geoJSON({ type: "FeatureCollection", features: millsA2Features }, {
+        interactive: true,
+        style: () => ({ color: "#b45309", weight: 1.4, fillColor: "#fde68a", fillOpacity: 0.42 }),
+        onEachFeature: (feat, layer) => {
+          const lbl = feat.properties.label || "Mills County A-2 Parcel";
+          const note = feat.properties.note || "";
+          layer.bindTooltip(
+            `<strong>Mills Co. Farmland (Needs Rezoning)</strong><br>${lbl}<br><em>Click for explanation</em>`,
+            { sticky: true }
+          );
+          layer.bindPopup(
+            `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;line-height:1.42;color:#1e293b;">` +
+              `<div style="font-weight:750;color:#92400e;margin-bottom:4px;font-size:12.5px;">Mills County Farmland (Zone A-2) &mdash; Not Scored</div>` +
+              `<div style="font-size:11px;color:#475569;margin-bottom:6px;padding:4px 6px;background:#fffbeb;border:1px solid #fde68a;border-radius:4px;">` +
+                `<strong>${lbl}</strong><br>${note}` +
+              `</div>` +
+              `<p style="margin:0;">This parcel sits in the 360-acre southern strip of Council Bluffs annexed into Mills County, right next to scored industrial site <strong>CB01</strong>. Because it is currently zoned agricultural/estates (<strong>A-2</strong>) rather than industrial (<strong>I-2</strong> or <strong>P-I</strong>), a data center cannot be built here unless the City Council votes to rezone it. All 8 yellow parcels (242.9 ac total) are shown as expansion context only.</p>` +
+            `</div>`,
+            { maxWidth: 290 }
+          );
+        }
+      }).addTo(contextGroup);
+
+      L.geoJSON({ type: "FeatureCollection", features: borderFeatures }, {
+        interactive: false,
         style: (feat) => {
           const lyr = feat.properties.layer;
           if (lyr === "city_boundary") return { color: "#14365d", weight: 2.2, fillOpacity: 0, dashArray: "6,4" };
           if (lyr === "mills_county") return { color: "#b45309", weight: 1.6, fillOpacity: 0, dashArray: "2,4" };
-          if (lyr === "mills_a2_context") return { color: "#b45309", weight: 1.4, fillColor: "#fde68a", fillOpacity: 0.42 };
-          if (lyr === "qualifying_parcels") return { color: "#64748b", weight: 0.7, fillColor: "#cbd5e1", fillOpacity: 0.28 };
           return { color: "#64748b", weight: 1, fillOpacity: 0.1 };
-        },
-        onEachFeature: (feat, layer) => {
-          if (feat.properties.layer === "mills_a2_context") {
-            layer.bindTooltip(`<strong>${feat.properties.label}</strong><br>${feat.properties.note}`, { sticky: true });
-          }
         }
       }).addTo(contextGroup);
     }
@@ -1801,7 +1828,7 @@ const TOUR_STEPS = [
   {
     selector: "#map",
     title: "10 Candidate Sites on the Map",
-    body: "Each colored shape is a qualifying industrial parcel in Council Bluffs or the southern Mills County area. Darker blue means a stronger match for the current priorities. The pale yellow block in Mills County (A-2) is shown as rezoning-required context only.",
+    body: "Each colored shape is a qualifying industrial parcel in Council Bluffs or the southern Mills County area. Darker blue means a stronger match for the current priorities. The yellow parcels at the bottom are Mills County farmland (Zone A-2) shown for context — click one to see why they aren't scored without City Council rezoning.",
     isMap: true
   },
   {
