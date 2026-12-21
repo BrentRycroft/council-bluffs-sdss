@@ -210,17 +210,6 @@
       line-height: 1.35;
     }
 
-    /* Layout Mode Toggle (Wider vs. Baseline) */
-    .layout-bar { margin: 8px 0 8px 0; padding: 7px 8px; background: #f8fafc; border: 1px solid var(--border-soft); border-radius: 7px; }
-    .layout-bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 5px; }
-    .layout-bar-title { font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-    .layout-bar-hint { font-size: 0.66rem; color: var(--teal); font-weight: 600; }
-    .layout-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-    .layout-btn { border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 6px; padding: 5px 6px; font-size: 0.71rem; font-weight: 600; cursor: pointer; transition: all 0.14s ease; text-align: center; }
-    .layout-btn:hover { border-color: var(--teal); }
-    .layout-btn.active[data-layout="wider"] { background: #0f766e; color: #fff; border-color: #0f766e; }
-    .layout-btn.active[data-layout="baseline"] { background: #b45309; color: #fff; border-color: #b45309; }
-
     /* Collapsible Weights & Scoring Rules Drawer */
     .weights-drawer {
       margin-top: 8px;
@@ -380,6 +369,19 @@
       gap: 6px;
     }
     .pin-banner.show { display: flex; }
+
+    /* Card 2: Include Wider Layouts Toggle & Split Score Chips */
+    .wider-toggle-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 0 8px 0; padding: 6px 8px; background: #f8fafc; border: 1px solid var(--border-soft); border-radius: 6px; font-size: 0.71rem; }
+    .wider-toggle-bar.active { background: #f0fdfa; border-color: #99f6e4; }
+    .wider-switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--navy); user-select: none; }
+    .wider-switch input { accent-color: var(--teal); width: 14px; height: 14px; cursor: pointer; margin: 0; }
+    .wider-status-pill { font-size: 0.64rem; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: #fef3c7; color: #92400e; white-space: nowrap; }
+    .wider-toggle-bar.active .wider-status-pill { background: #ccfbf1; color: #0f766e; }
+    .score-chip { display: inline-block; padding: 1px 4px; border-radius: 4px; font-variant-numeric: tabular-nums; cursor: pointer; }
+    .score-chip.win-base { background: #fef3c7; color: #92400e; font-weight: 700; }
+    .score-chip.win-wider { background: #ccfbf1; color: #0f766e; font-weight: 700; }
+    .score-chip.muted { color: #94a3b8; font-weight: 500; }
+    .score-chip.off { color: #cbd5e1; font-weight: 500; }
 
     .gauges {
       display: grid;
@@ -917,17 +919,6 @@
       <div class="preset-grid" id="presetGrid"></div>
       <p class="preset-blurb" id="presetBlurb"></p>
 
-      <div class="layout-bar" id="layoutBar">
-        <div class="layout-bar-head">
-          <span class="layout-bar-title">Building Layout Scored</span>
-          <span class="layout-bar-hint" id="layoutHint">Pushed farther from homes</span>
-        </div>
-        <div class="layout-seg" role="group" aria-label="Choose building layout to score">
-          <button id="btnLayoutWider" class="layout-btn active" type="button" data-layout="wider" title="Score each site using its Wider 10-acre footprint pushed farther from homes">Wider Layout</button>
-          <button id="btnLayoutBaseline" class="layout-btn" type="button" data-layout="baseline" title="Score each site using its legal-minimum Baseline 10-acre footprint (0 extra acres)">Baseline Layout</button>
-        </div>
-      </div>
-
       <details class="weights-drawer" id="weightsDrawer">
         <summary>
           <span class="summary-left">
@@ -1002,6 +993,13 @@
         <span id="pinText">Comparing against: --</span>
         <button id="btnClearPin" class="btn-sm" type="button" style="padding:1px 6px;">Clear</button>
       </div>
+      <div class="wider-toggle-bar" id="widerToggleBar">
+        <label class="wider-switch" title="Include each site's Wider 10-acre footprint in scoring; Wider overtakes Baseline only where it scores higher">
+          <input id="chkIncludeWider" type="checkbox" />
+          <span><strong>Include Wider Layouts</strong></span>
+        </label>
+        <span class="wider-status-pill" id="widerStatusPill">Baseline Only</span>
+      </div>
       <div class="gauges">
         <div class="gauge-box">
           <div class="gauge-ring">
@@ -1029,10 +1027,10 @@
           <tr>
             <th title="Overall rank under the active viewpoint">#</th>
             <th title="Candidate industrial parcel ID and street corridor">Site</th>
-            <th class="num" title="Suitability score from 0.000 (weakest) to 1.000 (strongest)">Score</th>
-            <th class="num" title="Rank change compared with your pinned baseline scenario">Shift</th>
-            <th class="num" title="Extra distance gained from nearby homes when shifting from the Baseline to the Wider 10-acre footprint">Buffer Gain</th>
-            <th class="num" title="Additional adjoining acreage required to fit the Wider 10-acre footprint">Extra Land</th>
+            <th class="num" title="Score for the legal-minimum Baseline 10-acre layout (0 extra acres). Click a score to inspect its gold footprint.">Base</th>
+            <th class="num" title="Score for the Wider 10-acre layout pushed farther from homes. Overtakes Baseline when higher and Wider Layouts are enabled.">Wider</th>
+            <th class="num" title="Rank change compared with your pinned scenario">Shift</th>
+            <th class="num" title="Extra adjoining acreage needed by the active winning layout">Extra Land</th>
           </tr>
         </thead>
         <tbody id="siteTableBody"></tbody>
@@ -1186,7 +1184,8 @@ let staticRoutesCache = {};
 let siteLayerById = {};
 let currentFeatures = [];
 let selectedSiteId = "CB01";
-let layoutMode = "wider"; // "wider" (default, matches PostGIS/report) | "baseline"
+let includeWider = false; // Baseline is default; when true, Wider overtakes Baseline where wider_score > base_score
+let previewLayoutOverride = null; // null (show winning layout) | "baseline" | "wider"
 let pinnedScenario = null; // { label, ranks: {CB01: 1, ...} }
 let activeOriginCoord = [...ORIGINS.downtown_omaha.coord];
 let debounceTimer = null;
@@ -1371,34 +1370,53 @@ function computeLayoutFactors(p, mode) {
   return { f_sep, f_land };
 }
 
+function scoreSingleLayout(p, params, mode) {
+  const { f_sep, f_land } = computeLayoutFactors(p, mode);
+  const fs = [f_sep, f_land, p.f_env_hazard, p.f_infra_prox, p.f_workforce];
+  let raw;
+  if (params.method === "fuzzy_and") {
+    raw = Math.min(...fs);
+  } else if (params.method === "fuzzy_gamma") {
+    const muProd = fs.reduce((acc, v) => acc * v, 1.0);
+    const muSum = 1.0 - fs.reduce((acc, v) => acc * (1.0 - v), 1.0);
+    raw = Math.pow(muSum, 0.7) * Math.pow(muProd, 0.3);
+  } else {
+    raw = f_sep * params.w_sep +
+          f_land * params.w_land +
+          p.f_env_hazard * params.w_env +
+          p.f_infra_prox * params.w_infra +
+          p.f_workforce * params.w_work;
+  }
+  return Math.round(raw * 10000) / 10000;
+}
+
+function getActiveMapLayout(uid) {
+  if (previewLayoutOverride === "baseline" || previewLayoutOverride === "wider") {
+    return previewLayoutOverride;
+  }
+  const f = currentFeatures.find((x) => x.properties.unit_id === uid);
+  return (f && f.properties.winning_layout) ? f.properties.winning_layout : "baseline";
+}
+
 function computeStaticScores(baseFeatures, params) {
   const scored = baseFeatures.map((feat) => {
     const p = feat.properties;
-    const { f_sep, f_land } = computeLayoutFactors(p, layoutMode);
-    const fs = [f_sep, f_land, p.f_env_hazard, p.f_infra_prox, p.f_workforce];
-    let raw;
-    if (params.method === "fuzzy_and") {
-      raw = Math.min(...fs);
-    } else if (params.method === "fuzzy_gamma") {
-      const muProd = fs.reduce((acc, v) => acc * v, 1.0);
-      const muSum = 1.0 - fs.reduce((acc, v) => acc * (1.0 - v), 1.0);
-      raw = Math.pow(muSum, 0.7) * Math.pow(muProd, 0.3);
-    } else {
-      raw = f_sep * params.w_sep +
-            f_land * params.w_land +
-            p.f_env_hazard * params.w_env +
-            p.f_infra_prox * params.w_infra +
-            p.f_workforce * params.w_work;
-    }
-    const sdss_score = Math.round(raw * 10000) / 10000;
+    const base_score = scoreSingleLayout(p, params, "baseline");
+    const wider_score = scoreSingleLayout(p, params, "wider");
+    const widerWins = includeWider && (wider_score > base_score);
+    const winning_layout = widerWins ? "wider" : "baseline";
+    const sdss_score = widerWins ? wider_score : base_score;
     return {
       ...feat,
       properties: {
         ...p,
+        base_score,
+        wider_score,
+        winning_layout,
         sdss_score,
-        active_layout: layoutMode,
-        active_sep_m: layoutMode === "baseline" ? p.baseline_sep_m : p.wider_sep_m,
-        active_added_ac: layoutMode === "baseline" ? 0 : p.added_land_ac
+        active_layout: winning_layout,
+        active_sep_m: winning_layout === "baseline" ? p.baseline_sep_m : p.wider_sep_m,
+        active_added_ac: winning_layout === "baseline" ? 0 : p.added_land_ac
       }
     };
   });
@@ -1444,13 +1462,22 @@ function setGauge(arcId, valId, ratio01) {
 function renderScorecard(features) {
   const tbody = document.getElementById("siteTableBody");
   const btnPin = document.getElementById("btnPin");
+  const toggleBar = document.getElementById("widerToggleBar");
+  const statusPill = document.getElementById("widerStatusPill");
+  toggleBar.classList.toggle("active", includeWider);
+  if (!includeWider) {
+    statusPill.textContent = "Baseline Only";
+  } else {
+    const widerLeadCnt = features.filter((f) => f.properties.winning_layout === "wider").length;
+    statusPill.textContent = widerLeadCnt > 0 ? `Wider leads on ${widerLeadCnt}/${features.length}` : "Wider active";
+  }
   btnPin.disabled = !features.length;
   if (!features.length) {
     setGauge("gaugeMeanArc", "gaugeMeanVal", 0);
     setGauge("gaugeHighArc", "gaugeHighVal", 0);
     tbody.innerHTML =
       `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:10px;">No sites meet your minimum score filter.</td></tr>` +
-      `<tr class="nodev-row"><td>Ref</td><td>No-Development Baseline (unscored)</td><td class="num">N/A</td><td class="num">&mdash;</td><td class="num">0 m</td><td class="num">None</td></tr>`;
+      `<tr class="nodev-row"><td>Ref</td><td>No-Development Baseline (unscored)</td><td class="num">N/A</td><td class="num">N/A</td><td class="num">&mdash;</td><td class="num">None</td></tr>`;
     return;
   }
   const meanScore = features.reduce((a, f) => a + f.properties.sdss_score, 0) / features.length;
@@ -1469,20 +1496,22 @@ function renderScorecard(features) {
       deltaHtml = d > 0 ? `<span class="delta-up">&uarr;${d}</span>` :
                   d < 0 ? `<span class="delta-dn">&darr;${Math.abs(d)}</span>` : "0";
     }
-    const sepCell = p.sep_complete
-      ? `+${Number(p.sep_gain_m).toFixed(0)} m`
-      : `<span class="badge-inc" title="Nearest home lies beyond the 500 m Mills County search fringe">&gt;500m*</span>`;
-    const addCell = layoutMode === "baseline"
-      ? `<span class="badge-none" title="Baseline fits inside original parcel (0 extra acres)">None</span>`
+    const baseCls = p.winning_layout === "baseline" ? "win-base" : "muted";
+    const widerCls = !includeWider ? "off" : (p.winning_layout === "wider" ? "win-wider" : "muted");
+    const widerTip = includeWider
+      ? "Click to preview Wider (teal) footprint"
+      : "Enable Include Wider Layouts to let Wider compete; click to preview footprint";
+    const addCell = (p.winning_layout === "wider" && Number(p.added_land_ac) > 0)
+      ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)} ac</span>`
       : Number(p.added_land_ac) > 0
-        ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)} ac</span>`
+        ? `<span class="badge-none" title="Baseline fits on-parcel (Wider needs +${Number(p.added_land_ac).toFixed(2)} ac)">None</span>`
         : `<span class="badge-none">None</span>`;
     return `<tr class="site-row${isSel}" data-uid="${p.unit_id}">
       <td><strong>${p.overall_rank}</strong></td>
       <td title="${p.unit_name} (PIN ${p.taxpin})">${p.unit_id}${millsBadge} <span style="color:var(--muted);">${shortName}</span></td>
-      <td class="num"><strong>${Number(p.sdss_score).toFixed(3)}</strong></td>
+      <td class="num"><span class="score-chip ${baseCls}" data-preview="baseline" title="Click to preview Baseline (gold) footprint">${Number(p.base_score).toFixed(3)}</span></td>
+      <td class="num"><span class="score-chip ${widerCls}" data-preview="wider" title="${widerTip}">${Number(p.wider_score).toFixed(3)}</span></td>
       <td class="num">${deltaHtml}</td>
-      <td class="num">${sepCell}</td>
       <td class="num">${addCell}</td>
     </tr>`;
   }).join("");
@@ -1491,14 +1520,21 @@ function renderScorecard(features) {
     <td>Ref</td>
     <td>No-Development Baseline (unscored)</td>
     <td class="num">N/A</td>
+    <td class="num">N/A</td>
     <td class="num">&mdash;</td>
-    <td class="num">0 m</td>
     <td class="num">None</td>
   </tr>`;
 
   tbody.innerHTML = rowsHtml + noDevRow;
   tbody.querySelectorAll("tr.site-row").forEach((tr) => {
-    tr.addEventListener("click", () => selectSite(tr.dataset.uid, true));
+    const uid = tr.dataset.uid;
+    tr.querySelectorAll(".score-chip[data-preview]").forEach((chip) => {
+      chip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectSite(uid, true, chip.dataset.preview);
+      });
+    });
+    tr.addEventListener("click", () => selectSite(uid, true, null));
   });
 }
 
@@ -1524,12 +1560,19 @@ function renderSiteDetail(uid) {
   const sepMain = p.sep_complete
     ? `+${Number(p.sep_gain_m).toFixed(1)} m farther`
     : `&gt;500 m fringe*`;
-  const sepSub = p.sep_complete
-    ? `${Number(p.baseline_sep_m).toFixed(0)} m &rarr; ${Number(p.wider_sep_m).toFixed(0)} m`
+
+  const activeLayout = getActiveMapLayout(uid);
+  const isPreview = previewLayoutOverride !== null;
+  const modePrefix = isPreview ? "Previewing" : "Active";
+  const scoresLine = `Base ${Number(p.base_score).toFixed(3)} vs Wider ${Number(p.wider_score).toFixed(3)}`;
+  const sepRangeLine = p.sep_complete
+    ? `${Number(p.baseline_sep_m).toFixed(0)} m &rarr; ${Number(p.wider_sep_m).toFixed(0)} m (+${Number(p.sep_gain_m).toFixed(1)} m)`
     : `${Number(p.baseline_sep_m).toFixed(0)} m &rarr; ${Number(p.wider_sep_m).toFixed(0)} m* (search limit)`;
-  const addSub = Number(p.added_land_ac) > 0
+  const addSub = activeLayout === "wider" && Number(p.added_land_ac) > 0
     ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)} ac extra land</span>`
-    : `Fits on-parcel (0 extra ac)`;
+    : Number(p.added_land_ac) > 0
+      ? `Fits on-parcel (Wider needs +${Number(p.added_land_ac).toFixed(2)} ac)`
+      : `Fits on-parcel (0 extra ac)`;
 
   box.innerHTML =
     `<div class="site-head">` +
@@ -1543,13 +1586,13 @@ function renderSiteDetail(uid) {
         `<div class="stat-sub">of ${Number(p.parcel_acres).toFixed(1)} ac total &bull; ${Number(p.slope_mean_pct).toFixed(1)}% avg slope</div>` +
       `</div>` +
       `<div class="stat-tile">` +
-        (layoutMode === "baseline"
-          ? `<div class="stat-k">Active: Baseline Layout</div>` +
+        (activeLayout === "baseline"
+          ? `<div class="stat-k">${modePrefix}: Baseline Layout</div>` +
             `<div class="stat-v">${Number(p.baseline_sep_m).toFixed(1)} m to home</div>` +
-            `<div class="stat-sub">Wider reaches ${Number(p.wider_sep_m).toFixed(0)} m (${p.sep_complete ? "+" + Number(p.sep_gain_m).toFixed(0) + " m" : "&gt;500 m*"})<br>Fits on-parcel (0 extra ac)</div>`
-          : `<div class="stat-k">Active: Wider Layout</div>` +
+            `<div class="stat-sub">${scoresLine}<br>${sepRangeLine}<br>${addSub}</div>`
+          : `<div class="stat-k">${modePrefix}: Wider Layout</div>` +
             `<div class="stat-v">${sepMain}</div>` +
-            `<div class="stat-sub">${sepSub}<br>${addSub}</div>`) +
+            `<div class="stat-sub">${scoresLine}<br>${sepRangeLine}<br>${addSub}</div>`) +
       `</div>` +
       `<div class="stat-tile">` +
         `<div class="stat-k">30-Min Workforce</div>` +
@@ -1592,12 +1635,14 @@ function renderScoreMap(fc) {
       const p = feat.properties;
       siteLayerById[p.unit_id] = layer;
       const shortName = SHORT_NAMES[p.unit_id] || p.unit_name;
+      const winLbl = includeWider
+        ? (p.winning_layout === "wider" ? "Wider wins" : "Baseline wins")
+        : "Baseline active";
       layer.bindTooltip(
         `<strong>#${p.overall_rank} ${p.unit_id} &middot; ${shortName}</strong><br>` +
-        `Score: <b>${Number(p.sdss_score).toFixed(3)}</b> (${p.county_name}, ${p.zoning_code})<br>` +
-        `Active layout: ${layoutMode === "baseline" ? "Baseline (" + Number(p.baseline_sep_m).toFixed(0) + " m)" : "Wider (" + Number(p.wider_sep_m).toFixed(0) + " m)"}<br>` +
-        `Buffer gain: ${p.sep_complete ? "+" + Number(p.sep_gain_m).toFixed(1) + " m" : ">500 m fringe*"}<br>` +
-        `Extra land: ${layoutMode === "baseline" ? "None (Baseline)" : (Number(p.added_land_ac) > 0 ? "+" + Number(p.added_land_ac).toFixed(2) + " ac" : "None (on-parcel)")}<br>` +
+        `Base: <b>${Number(p.base_score).toFixed(3)}</b> | Wider: <b>${Number(p.wider_score).toFixed(3)}</b> (${winLbl})<br>` +
+        `(${p.county_name}, ${p.zoning_code}) &bull; Buffer gain: ${p.sep_complete ? "+" + Number(p.sep_gain_m).toFixed(1) + " m" : ">500 m fringe*"}<br>` +
+        `Extra land: ${(p.winning_layout === "wider" && Number(p.added_land_ac) > 0) ? "+" + Number(p.added_land_ac).toFixed(2) + " ac" : "None (on-parcel)"}<br>` +
         `30-min workers: ${Number(p.workers_30min).toLocaleString()}`,
         { sticky: true }
       );
@@ -1613,19 +1658,20 @@ function renderLayouts(uid) {
   layoutsGroup.clearLayers();
   if (!staticLayoutsGeojson) return;
   if (!currentFeatures.some((x) => x.properties.unit_id === uid)) return;
-  const isWider = layoutMode === "wider";
+  const activeLayout = getActiveMapLayout(uid);
+  const isWider = activeLayout === "wider";
   const zOrder = (k) => {
     if (k === "adjoining_parcel") return 1;
     if (k === (isWider ? "baseline" : "wider")) return 2;
-    if (k === layoutMode) return 3;
+    if (k === activeLayout) return 3;
     if (k === (isWider ? "sep_line_baseline" : "sep_line_wider")) return 4;
-    if (k === "sep_line_" + layoutMode) return 5;
+    if (k === "sep_line_" + activeLayout) return 5;
     return 0;
   };
   const sub = staticLayoutsGeojson.features
     .filter((f) => !uid || f.properties.unit_id === uid)
     .sort((a, b) => zOrder(a.properties.feature_kind) - zOrder(b.properties.feature_kind));
-  const activeLineKind = "sep_line_" + layoutMode;
+  const activeLineKind = "sep_line_" + activeLayout;
 
   L.geoJSON({ type: "FeatureCollection", features: sub }, {
     style: (feat) => {
@@ -1843,7 +1889,12 @@ async function refreshRoute(fitRoute = false) {
   }
 }
 
-function selectSite(uid, zoomTo) {
+function selectSite(uid, zoomTo, previewOverride) {
+  if (previewOverride !== undefined) {
+    previewLayoutOverride = previewOverride;
+  } else if (uid !== selectedSiteId) {
+    previewLayoutOverride = null;
+  }
   selectedSiteId = uid;
   renderLayouts(uid);
   renderScorecard(currentFeatures);
@@ -1867,12 +1918,12 @@ async function refreshScores() {
   try {
     let fc;
     if (appMode === "live_flask") {
-      const apiParams = layoutMode === "baseline" ? { ...params, min_score: 0 } : params;
+      const apiParams = { ...params, min_score: 0 };
       const qs = new URLSearchParams(apiParams);
       const r = await fetch(`/api/score?${qs}`);
       const rawFc = await r.json();
       if (!r.ok) throw new Error(rawFc.error || `HTTP ${r.status}`);
-      fc = layoutMode === "baseline" ? computeStaticScores(rawFc.features, params) : rawFc;
+      fc = computeStaticScores(rawFc.features, params);
     } else {
       fc = computeStaticScores(staticBaseFeatures, params);
     }
@@ -1907,6 +1958,7 @@ PRESETS.forEach((p, idx) => {
     presetBlurb.textContent = p.blurb;
     slSep.value = p.w[0]; slLand.value = p.w[1]; slEnv.value = p.w[2]; slInfra.value = p.w[3]; slWork.value = p.w[4];
     document.querySelector(`input[name="mcdaMethod"][value="${p.method}"]`).checked = true;
+    previewLayoutOverride = null;
     refreshScores();
   });
   presetGrid.appendChild(btn);
@@ -1943,20 +1995,9 @@ document.getElementById("btnZoomAll").addEventListener("click", () => {
   map.fitBounds(DEFAULT_BOUNDS, { padding: [24, 24] });
 });
 
-document.getElementById("btnLayoutWider").addEventListener("click", () => {
-  if (layoutMode === "wider") return;
-  layoutMode = "wider";
-  document.getElementById("btnLayoutWider").classList.add("active");
-  document.getElementById("btnLayoutBaseline").classList.remove("active");
-  document.getElementById("layoutHint").textContent = "Pushed farther from homes";
-  refreshScores();
-});
-document.getElementById("btnLayoutBaseline").addEventListener("click", () => {
-  if (layoutMode === "baseline") return;
-  layoutMode = "baseline";
-  document.getElementById("btnLayoutBaseline").classList.add("active");
-  document.getElementById("btnLayoutWider").classList.remove("active");
-  document.getElementById("layoutHint").textContent = "Legal minimum, 0 extra acres";
+document.getElementById("chkIncludeWider").addEventListener("change", (e) => {
+  includeWider = e.target.checked;
+  previewLayoutOverride = null;
   refreshScores();
 });
 
@@ -1965,7 +2006,7 @@ document.getElementById("btnPin").addEventListener("click", () => {
   const m = document.querySelector('input[name="mcdaMethod"]:checked').value;
   const ranks = {};
   currentFeatures.forEach((f) => { ranks[f.properties.unit_id] = f.properties.overall_rank; });
-  const modeSuffix = layoutMode === "baseline" ? " (Baseline)" : " (Wider)";
+  const modeSuffix = includeWider ? " (Base + Wider)" : " (Baseline)";
   pinnedScenario = {
     label: (activeBtn ? activeBtn.textContent : (m === "wlc" ? "Custom (WLC)" : m === "fuzzy_and" ? "Fuzzy-AND" : "Fuzzy-GAMMA")) + modeSuffix,
     ranks
@@ -2014,8 +2055,8 @@ const TOUR_STEPS = [
   },
   {
     selector: "#cardRankings",
-    title: "Rankings, Gauges & Pin to Compare",
-    body: "Watch the two gauges and ranked table update live. Click \"Pin to Compare\" to lock a baseline and see up/down rank shifts when you switch viewpoints. Click any row (try CB09!) to zoom into its building footprints."
+    title: "Split Scores, Wider Toggle & Pin to Compare",
+    body: "Sites default to their legal-minimum Baseline score. Turn on \"Include Wider Layouts\" to let Wider layouts compete — Wider overtakes Baseline only where it scores higher. Click any Base or Wider score to preview its footprint, or click \"Pin to Compare\" to track rank shifts."
   },
   {
     selector: "#detourBox",
