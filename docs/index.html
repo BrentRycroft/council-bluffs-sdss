@@ -326,21 +326,6 @@
     }
 
     /* Buttons */
-    .pin-btn {
-      border: 1px solid var(--navy);
-      background: #fff;
-      color: var(--navy);
-      border-radius: 5px;
-      padding: 3px 8px;
-      font-size: 0.66rem;
-      font-weight: 650;
-      cursor: pointer;
-      text-transform: none;
-      letter-spacing: 0;
-    }
-    .pin-btn:hover:not(:disabled) { background: var(--soft); }
-    .pin-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .pin-btn.pinned { background: var(--amber); border-color: var(--amber); color: #fff; }
     .btn-sm {
       border: 1px solid var(--border);
       background: #fff;
@@ -356,21 +341,6 @@
     .btn-sm:hover { background: var(--soft); }
 
     /* Card 2: Gauges & Table */
-    .pin-banner {
-      background: var(--amber-soft);
-      border: 1px solid var(--amber-border);
-      color: #92400e;
-      font-size: 0.69rem;
-      padding: 4px 8px;
-      border-radius: 6px;
-      margin-bottom: 7px;
-      display: none;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-    }
-    .pin-banner.show { display: flex; }
-
     /* Card 2: Include Wider Layouts Toggle & Split Score Chips */
     .wider-toggle-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 0 8px 0; padding: 6px 8px; background: #f8fafc; border: 1px solid var(--border-soft); border-radius: 6px; font-size: 0.71rem; }
     .wider-toggle-bar.active { background: #f0fdfa; border-color: #99f6e4; }
@@ -499,8 +469,6 @@
       border-radius: 3px;
       cursor: help;
     }
-    .delta-up { color: #0f766e; font-weight: 700; }
-    .delta-dn { color: #c2410c; font-weight: 700; }
     .caveat-note {
       font-size: 0.65rem;
       color: #5b6b7d;
@@ -992,14 +960,9 @@
       <h2>
         <span>2. Site Rankings</span>
         <span class="card-actions">
-          <button id="btnPin" class="pin-btn" type="button" title="Save the current rankings so you can see how other viewpoints shift sites up or down">Pin to Compare</button>
           <button id="btnZoomAll" class="btn-sm" type="button" title="Zoom back out to show all 10 candidate sites">Reset Map</button>
         </span>
       </h2>
-      <div id="pinBanner" class="pin-banner">
-        <span id="pinText">Comparing against: --</span>
-        <button id="btnClearPin" class="btn-sm" type="button" style="padding:1px 6px;">Clear</button>
-      </div>
       <div class="wider-toggle-bar" id="widerToggleBar">
         <label class="wider-switch" title="Include each site's Wider 10-acre footprint in scoring; Wider overtakes Baseline only where it scores higher">
           <input id="chkIncludeWider" type="checkbox" />
@@ -1036,7 +999,6 @@
             <th title="Candidate industrial parcel ID and street corridor">Site</th>
             <th class="num" title="Score for the legal-minimum Baseline 10-acre layout (0 extra acres). Click a score to inspect its gold footprint.">Base</th>
             <th class="num" title="Score for the Wider 10-acre layout pushed farther from homes. Overtakes Baseline when higher and Wider Layouts are enabled.">Wider</th>
-            <th class="num" title="Rank change compared with your pinned scenario">Shift</th>
             <th class="num" title="Extra adjoining acreage needed by the active winning layout">Extra Land</th>
           </tr>
         </thead>
@@ -1203,7 +1165,6 @@ let selectedSiteId = "CB01";
 let activeCommuteMin = 30; // 30 (default, matches PostGIS/report) | 15 | 10
 let includeWider = false; // Baseline is default; when true, Wider overtakes Baseline where wider_score > base_score
 let previewLayoutOverride = null; // null (show winning layout) | "baseline" | "wider"
-let pinnedScenario = null; // { label, ranks: {CB01: 1, ...} }
 let activeOriginCoord = [...ORIGINS.downtown_omaha.coord];
 let debounceTimer = null;
 
@@ -1522,7 +1483,6 @@ function setGauge(arcId, valId, ratio01) {
 
 function renderScorecard(features) {
   const tbody = document.getElementById("siteTableBody");
-  const btnPin = document.getElementById("btnPin");
   const toggleBar = document.getElementById("widerToggleBar");
   const statusPill = document.getElementById("widerStatusPill");
   toggleBar.classList.toggle("active", includeWider);
@@ -1532,13 +1492,12 @@ function renderScorecard(features) {
     const widerLeadCnt = features.filter((f) => f.properties.winning_layout === "wider").length;
     statusPill.textContent = widerLeadCnt > 0 ? `Wider leads on ${widerLeadCnt}/${features.length}` : "Wider active";
   }
-  btnPin.disabled = !features.length;
   if (!features.length) {
     setGauge("gaugeMeanArc", "gaugeMeanVal", 0);
     setGauge("gaugeHighArc", "gaugeHighVal", 0);
     tbody.innerHTML =
-      `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:10px;">No sites meet your minimum score filter.</td></tr>` +
-      `<tr class="nodev-row"><td>Ref</td><td>No-Development Baseline (unscored)</td><td class="num">N/A</td><td class="num">N/A</td><td class="num">&mdash;</td><td class="num">None</td></tr>`;
+      `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:10px;">No sites meet your minimum score filter.</td></tr>` +
+      `<tr class="nodev-row"><td>Ref</td><td>No-Development Baseline (unscored)</td><td class="num">N/A</td><td class="num">N/A</td><td class="num">None</td></tr>`;
     return;
   }
   const meanScore = features.reduce((a, f) => a + f.properties.sdss_score, 0) / features.length;
@@ -1551,12 +1510,6 @@ function renderScorecard(features) {
     const isSel = p.unit_id === selectedSiteId ? " selected" : "";
     const millsBadge = p.county_fips === "19129" ? `<span class="badge-mills">MILLS</span>` : "";
     const shortName = SHORT_NAMES[p.unit_id] || p.unit_name.split(" - ")[1] || p.unit_name;
-    let deltaHtml = "&mdash;";
-    if (pinnedScenario && pinnedScenario.ranks[p.unit_id] !== undefined) {
-      const d = pinnedScenario.ranks[p.unit_id] - p.overall_rank;
-      deltaHtml = d > 0 ? `<span class="delta-up">&uarr;${d}</span>` :
-                  d < 0 ? `<span class="delta-dn">&darr;${Math.abs(d)}</span>` : "0";
-    }
     const baseCls = p.winning_layout === "baseline" ? "win-base" : "muted";
     const widerCls = !includeWider ? "off" : (p.winning_layout === "wider" ? "win-wider" : "muted");
     const widerTip = includeWider
@@ -1572,7 +1525,6 @@ function renderScorecard(features) {
       <td title="${p.unit_name} (PIN ${p.taxpin})">${p.unit_id}${millsBadge} <span style="color:var(--muted);">${shortName}</span></td>
       <td class="num"><span class="score-chip ${baseCls}" data-preview="baseline" title="Click to preview Baseline (gold) footprint">${Number(p.base_score).toFixed(3)}</span></td>
       <td class="num"><span class="score-chip ${widerCls}" data-preview="wider" title="${widerTip}">${Number(p.wider_score).toFixed(3)}</span></td>
-      <td class="num">${deltaHtml}</td>
       <td class="num">${addCell}</td>
     </tr>`;
   }).join("");
@@ -1582,7 +1534,6 @@ function renderScorecard(features) {
     <td>No-Development Baseline (unscored)</td>
     <td class="num">N/A</td>
     <td class="num">N/A</td>
-    <td class="num">&mdash;</td>
     <td class="num">None</td>
   </tr>`;
 
@@ -2124,31 +2075,6 @@ document.getElementById("chkIncludeWider").addEventListener("change", (e) => {
   refreshScores();
 });
 
-document.getElementById("btnPin").addEventListener("click", () => {
-  const activeBtn = document.querySelector(".preset-btn.active");
-  const m = document.querySelector('input[name="mcdaMethod"]:checked').value;
-  const ranks = {};
-  currentFeatures.forEach((f) => { ranks[f.properties.unit_id] = f.properties.overall_rank; });
-  const layoutLbl = includeWider ? "Base + Wider" : "Baseline";
-  const commLbl = activeCommuteMin !== 30 ? `, ${activeCommuteMin}m` : "";
-  const brLbl = isBridgeClosed() ? ", I-480 closed" : "";
-  const modeSuffix = ` (${layoutLbl}${commLbl}${brLbl})`;
-  pinnedScenario = {
-    label: (activeBtn ? activeBtn.textContent : (m === "wlc" ? "Custom (WLC)" : m === "fuzzy_and" ? "Fuzzy-AND" : "Fuzzy-GAMMA")) + modeSuffix,
-    ranks
-  };
-  document.getElementById("pinText").textContent = `Comparing against: ${pinnedScenario.label}`;
-  document.getElementById("pinBanner").classList.add("show");
-  document.getElementById("btnPin").classList.add("pinned");
-  renderScorecard(currentFeatures);
-});
-document.getElementById("btnClearPin").addEventListener("click", () => {
-  pinnedScenario = null;
-  document.getElementById("pinBanner").classList.remove("show");
-  document.getElementById("btnPin").classList.remove("pinned");
-  renderScorecard(currentFeatures);
-});
-
 // === 7. Welcome Modal & 5-Step Spotlight Tour ===
 const welcomeBackdrop = document.getElementById("welcomeBackdrop");
 const tourSpotlight = document.getElementById("tourSpotlight");
@@ -2181,8 +2107,8 @@ const TOUR_STEPS = [
   },
   {
     selector: "#cardRankings",
-    title: "Split Rankings & Comparison",
-    body: "Sites start on their Baseline score. Turn on Include Wider Layouts to let Wider layouts overtake Baseline where they score higher. Click any Base or Wider score to preview its footprint, or use Pin to Compare to track rank shifts."
+    title: "Site Rankings & Layouts",
+    body: "Sites start on their Baseline score. Turn on Include Wider Layouts to let Wider layouts overtake Baseline where they score higher. Click any Base or Wider score to preview its footprint on the map."
   },
   {
     selector: "#detourBox",
