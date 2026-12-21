@@ -1184,6 +1184,7 @@ const osmTiles = L.tileLayer(
 );
 
 const contextGroup = L.layerGroup().addTo(map);
+const screenedGroup = L.layerGroup(); // 56 screened industrial parcels; off by default
 const isoGroup = L.layerGroup(); // Off by default so the 10 sites stand out cleanly
 const sitesGroup = L.layerGroup().addTo(map);
 const layoutsGroup = L.layerGroup().addTo(map);
@@ -1193,6 +1194,7 @@ L.control.layers(
   { "Light Gray Map": esriGray, "Aerial Imagery": esriSat, "OpenStreetMap": osmTiles },
   {
     "City & County Boundaries": contextGroup,
+    "All Screened Industrial (56)": screenedGroup,
     "30-Min Commute Area": isoGroup,
     "Candidate Sites (10)": sitesGroup,
     "10-Ac Building Footprints": layoutsGroup,
@@ -1555,15 +1557,22 @@ async function loadContextAndLayouts() {
     if (ctxRes.ok) {
       const ctxGj = await ctxRes.json();
       contextGroup.clearLayers();
+      screenedGroup.clearLayers();
       const nonInteractiveFeatures = ctxGj.features.filter((f) => f.properties.layer !== "mills_a2_context");
       const millsA2Features = ctxGj.features.filter((f) => f.properties.layer === "mills_a2_context");
       const qualFeatures = nonInteractiveFeatures.filter((f) => f.properties.layer === "qualifying_parcels");
       const borderFeatures = nonInteractiveFeatures.filter((f) => f.properties.layer !== "qualifying_parcels");
 
       L.geoJSON({ type: "FeatureCollection", features: qualFeatures }, {
-        interactive: false,
-        style: () => ({ color: "#64748b", weight: 0.7, fillColor: "#cbd5e1", fillOpacity: 0.28 })
-      }).addTo(contextGroup);
+        interactive: true,
+        style: () => ({ color: "#64748b", weight: 0.8, fillColor: "#cbd5e1", fillOpacity: 0.30 }),
+        onEachFeature: (feat, layer) => {
+          layer.bindTooltip(
+            `<strong>Screened Industrial Parcel</strong><br>${feat.properties.label || ""}<br>${feat.properties.note || ""}`,
+            { sticky: true }
+          );
+        }
+      }).addTo(screenedGroup);
 
       L.geoJSON({ type: "FeatureCollection", features: millsA2Features }, {
         interactive: true,
