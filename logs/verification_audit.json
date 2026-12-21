@@ -2,7 +2,7 @@
   "project": "Council Bluffs Data Center Siting SDSS",
   "course": "GTECH 361/732",
   "deadline": "2026-12-21",
-  "updated_utc": "2026-12-20T03:15:03Z",
+  "updated_utc": "2026-12-20T03:16:31Z",
   "baseline_gpkg_sha256": "15c0f7dc9393ad70e64aa86d7f915ea25e01d595789a63525a47a01d0fca06f0",
   "checks": {
     "step1_screening_and_layouts": {
@@ -265,7 +265,7 @@
       "layer_count": 15,
       "broken_layers": 0,
       "model3_loaded": true,
-      "qml_applied": false
+      "qml_applied": true
     },
     "step6_figures": {
       "count": 6,

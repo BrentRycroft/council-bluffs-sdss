@@ -34,7 +34,7 @@ NAIP = PROJECT_DIR / "data" / "derived" / "naip_2025_council_bluffs.tif"
 SLOPE10 = PROJECT_DIR / "data" / "derived" / "slope_10m_pct_grass.tif"
 QML_SITES = PROJECT_DIR / "models" / "CB_Sites_Suitability.qml"
 MODEL3 = PROJECT_DIR / "models" / "Council_Bluffs_SDSS_Screening_WLC.model3"
-SITES_PARQUET = PROJECT_DIR / "results" / "live_api_scores" / "balanced.json"
+SITES_SCORED_JSON = PROJECT_DIR / "results" / "live_api_scores" / "balanced.json"
 QUAL_GJ = PROJECT_DIR / "results" / "qualifying_parcels.geojson"
 MILLS_A2_GJ = PROJECT_DIR / "results" / "mills_a2_context.geojson"
 ADJ_GJ = PROJECT_DIR / "results" / "adjoining_parcels.geojson"
@@ -94,9 +94,9 @@ def main():
 
         # Top-down draw order added bottom-up? QGIS displays top added first in legend tree
         # Add scored sites first (top of layer tree)
-        if SITES_PARQUET.exists():
-            vl_sites = add_vec(str(SITES_PARQUET), "Shortlisted Sites - WLC Score (CB01-CB10)")
-            ok, msg = vl_sites.loadNamedStyle(str(QML_SITES))
+        if SITES_SCORED_JSON.exists():
+            vl_sites = add_vec(str(SITES_SCORED_JSON), "Shortlisted Sites - WLC Score (CB01-CB10)")
+            msg, ok = vl_sites.loadNamedStyle(str(QML_SITES))
             log(f"Applied CB_Sites_Suitability.qml -> ok={ok} ({msg})")
             vl_sites.triggerRepaint()
         else:
@@ -179,7 +179,7 @@ def main():
             "model3_name": mdl.displayName(),
             "model3_params": len(mdl.parameterDefinitions()),
             "model3_children": len(mdl.childAlgorithms()),
-            "qml_applied": bool(ok) if SITES_PARQUET.exists() else False,
+            "qml_applied": bool(ok) if SITES_SCORED_JSON.exists() else False,
             "layers": layers_info,
         }
         (PROJECT_DIR / "results" / "qgis_project_audit.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

@@ -459,6 +459,19 @@ const ORIGINS = {
   west_omaha:     { label: "West Omaha, NE",     coord: [-96.1050, 41.2580] }
 };
 
+const SHORT_NAMES = {
+  CB01: "Bunge Ave (I-29)",
+  CB02: "College Rd S.",
+  CB03: "I-80 E. / College",
+  CB04: "Redtail / Manawa",
+  CB05: "Gifford Rd W.",
+  CB06: "S. 15th St Ind.",
+  CB07: "Pueblo Rd Ind.",
+  CB08: "River Rd / I-29",
+  CB09: "Gifford Rd S.",
+  CB10: "S. 29th St Ind."
+};
+
 let appMode = "static_github";
 let staticBaseFeatures = null;
 let staticLayoutsGeojson = null;
@@ -562,6 +575,7 @@ function getCurrentParams() {
 
   const weightsDisabled = method !== "wlc";
   document.getElementById("sliderBox").style.opacity = weightsDisabled ? "0.45" : "1";
+  [slSep, slLand, slEnv, slInfra, slWork].forEach((s) => { s.disabled = weightsDisabled; });
   const wtSum = w0 + w1 + w2 + w3 + w4;
   document.getElementById("weightSum").textContent =
     method === "fuzzy_and"
@@ -653,7 +667,7 @@ function renderScorecard(features) {
     const p = f.properties;
     const isSel = p.unit_id === selectedSiteId ? " selected" : "";
     const millsBadge = p.county_fips === "19129" ? `<span class="badge-mills">MILLS</span>` : "";
-    const shortName = p.unit_name.split(" - ")[1] || p.unit_name;
+    const shortName = SHORT_NAMES[p.unit_id] || p.unit_name.split(" - ")[1] || p.unit_name;
     let deltaHtml = "—";
     if (pinnedScenario && pinnedScenario.ranks[p.unit_id] !== undefined) {
       const d = pinnedScenario.ranks[p.unit_id] - p.overall_rank;
@@ -668,7 +682,7 @@ function renderScorecard(features) {
       : "0.00";
     return `<tr class="site-row${isSel}" data-uid="${p.unit_id}">
       <td><strong>${p.overall_rank}</strong></td>
-      <td title="${p.unit_name} (${p.taxpin})">${p.unit_id}${millsBadge} <span style="color:var(--muted);">${shortName.slice(0, 15)}</span></td>
+      <td title="${p.unit_name} (${p.taxpin})">${p.unit_id}${millsBadge} <span style="color:var(--muted);">${shortName}</span></td>
       <td class="num"><strong>${Number(p.sdss_score).toFixed(3)}</strong></td>
       <td class="num">${deltaHtml}</td>
       <td class="num">${sepCell}</td>
@@ -865,9 +879,11 @@ async function refreshRoute() {
       }
     }
 
+    const deltaRaw = actData.total_min - normData.total_min;
+    const hasDetour = closeBridge && deltaRaw >= 0.05;
     routeGroup.clearLayers();
     L.geoJSON(normData.geojson, { style: { color: "#0f766e", weight: 4.5, opacity: 0.85 } }).addTo(routeGroup);
-    if (closeBridge) {
+    if (hasDetour) {
       L.geoJSON(actData.geojson, { style: { color: "#c2410c", weight: 4, dashArray: "7,6", opacity: 0.95 } }).addTo(routeGroup);
     }
 
@@ -884,8 +900,12 @@ async function refreshRoute() {
       });
     }
 
-    const deltaMin = (actData.total_min - normData.total_min).toFixed(1);
-    const badge = closeBridge ? `<span class="delay-badge">+${deltaMin} min detour</span>` : "";
+    const deltaMin = deltaRaw.toFixed(1);
+    const badge = hasDetour
+      ? `<span class="delay-badge">+${deltaMin} min detour</span>`
+      : closeBridge
+        ? `<span class="delay-badge" style="background:#e2e8f0;color:#475569;">No detour (uses alt. crossing)</span>`
+        : "";
     box.innerHTML =
       `<strong>${actData.segments} segments &bull; ${actData.total_min.toFixed(1)} min</strong>${badge}<br>` +
       `<span style="color:var(--muted);">Via: ${(actData.streets || []).slice(0, 5).join(", ")}</span>` +
@@ -957,8 +977,18 @@ PRESETS.forEach((p, idx) => {
   presetGrid.appendChild(btn);
 });
 
-[slSep, slLand, slEnv, slInfra, slWork, slMin].forEach((el) => el.addEventListener("input", scheduleRefresh));
-document.querySelectorAll('input[name="mcdaMethod"]').forEach((r) => r.addEventListener("change", refreshScores));
+function clearActivePreset() {
+  document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+}
+[slSep, slLand, slEnv, slInfra, slWork].forEach((el) => el.addEventListener("input", () => {
+  clearActivePreset();
+  scheduleRefresh();
+}));
+slMin.addEventListener("input", scheduleRefresh);
+document.querySelectorAll('input[name="mcdaMethod"]').forEach((r) => r.addEventListener("change", () => {
+  clearActivePreset();
+  refreshScores();
+}));
 document.getElementById("originSelect").addEventListener("change", (e) => {
   activeOriginCoord = [...ORIGINS[e.target.value].coord];
   refreshRoute();
@@ -973,7 +1003,10 @@ document.getElementById("btnPin").addEventListener("click", () => {
   const m = document.querySelector('input[name="mcdaMethod"]:checked').value;
   const ranks = {};
   currentFeatures.forEach((f) => { ranks[f.properties.unit_id] = f.properties.overall_rank; });
-  pinnedScenario = { label: activeBtn ? activeBtn.textContent : m.toUpperCase(), ranks };
+  pinnedScenario = {
+    label: activeBtn ? activeBtn.textContent : (m === "wlc" ? "Custom (WLC)" : m === "fuzzy_and" ? "Fuzzy-AND" : "Fuzzy-GAMMA"),
+    ranks
+  };
   document.getElementById("pinText").textContent = `Pinned baseline: ${pinnedScenario.label}`;
   document.getElementById("pinBanner").classList.add("show");
   document.getElementById("btnPin").classList.add("pinned");

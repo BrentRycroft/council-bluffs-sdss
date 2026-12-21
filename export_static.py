@@ -47,6 +47,7 @@ def main():
         port=int(os.getenv("PGPORT", "5432")),
         dbname=os.getenv("PGDATABASE", "cb_sdss"),
         user=os.getenv("PGUSER", "sdss_reader"),
+        # Local OSGeo-Live classroom read-only role; override via PGPASSWORD in production
         password=os.getenv("PGPASSWORD", "sdss_readonly_2026"),
     )
     try:
@@ -182,7 +183,7 @@ def main():
             write_json(DATA_DIR / "cb_isochrones.json", cur.fetchone()[0])
 
             # 5. Pre-computed Omaha->Site routes (normal + I-480 bridge closed) for representative origins & sites
-            # Export Downtown Omaha -> ALL 10 sites + other 3 origins -> CB01 & CB02 (keeps static JSON super lean!)
+            # Export Downtown Omaha -> ALL 10 sites + other 3 origins -> CB01, CB02, CB04 & CB09 (keeps static JSON lean)
             routes = {}
             pairs = []
             for f in base_fc["features"]:

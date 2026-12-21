@@ -24,6 +24,7 @@ def get_db_conn():
         port=int(os.getenv("PGPORT", "5432")),
         dbname=os.getenv("PGDATABASE", "cb_sdss"),
         user=os.getenv("PGUSER", "sdss_reader"),
+        # Local OSGeo-Live classroom read-only role; override via PGPASSWORD in production
         password=os.getenv("PGPASSWORD", "sdss_readonly_2026"),
         options="-c statement_timeout=8000",
     )
