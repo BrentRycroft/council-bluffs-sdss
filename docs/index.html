@@ -4,19 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Council Bluffs Data Center Siting SDSS</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314365d'/%3E%3Cpath d='M8 22l6-11 4 7 3-4 3 8z' fill='%2314b8a6'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
       --navy: #14365d;
+      --navy-soft: #1e4b7d;
       --teal: #0f766e;
+      --teal-dark: #0d5e58;
+      --teal-soft: #f0fdfa;
       --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: #fcd34d;
       --coral: #c2410c;
-      --bg: #f4f7fa;
+      --bg: #f3f6f9;
       --card: #ffffff;
       --border: #d7e0ea;
-      --muted: #4b5c6e;
+      --border-soft: #e6ecf2;
+      --muted: #526274;
       --text: #0f172a;
-      --soft: #eef4f8;
+      --soft: #eef3f7;
     }
     * { box-sizing: border-box; }
     body {
@@ -25,12 +32,14 @@
       color: var(--text);
       background: var(--bg);
       font-size: 13px;
+      line-height: 1.38;
     }
     .app-shell {
       display: grid;
-      grid-template-columns: 440px 1fr;
+      grid-template-columns: 446px 1fr;
       height: 100vh;
       width: 100vw;
+      overflow: hidden;
     }
     .sidebar {
       overflow-y: auto;
@@ -39,130 +48,407 @@
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }
     #map { width: 100%; height: 100%; }
-    header h1 {
-      margin: 0 0 2px 0;
+
+    /* Header */
+    #appHeader {
+      padding: 2px 1px 4px 1px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    #appHeader h1 {
+      margin: 0;
       font-size: 1.06rem;
+      font-weight: 750;
       color: var(--navy);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
     }
-    .subtitle { margin: 0; font-size: 0.74rem; color: var(--muted); }
-    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
-    .mode-pill {
-      display: inline-block;
-      padding: 2px 8px;
+    .tour-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--teal);
+      background: var(--teal);
+      color: #fff;
+      padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.69rem;
+      font-size: 0.70rem;
       font-weight: 700;
-      background: #dbeafe;
-      color: var(--navy);
+      cursor: pointer;
+      transition: background 0.14s ease, transform 0.1s ease;
+      box-shadow: 0 1px 2px rgba(15, 118, 110, 0.22);
     }
-    .mode-pill.live { background: #ccfbf1; color: #115e59; }
-    .mode-pill.error { background: #fee2e2; color: #991b1b; }
-    .spec-pill {
-      display: inline-block;
-      padding: 2px 7px;
+    .tour-btn:hover { background: var(--teal-dark); }
+    .tour-q {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.24);
+      font-size: 0.65rem;
+      font-weight: 800;
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 0.74rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+      align-items: center;
+    }
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
       border-radius: 999px;
       font-size: 0.68rem;
-      background: #e2e8f0;
-      color: #334155;
-      font-weight: 600;
+      font-weight: 650;
+      background: #e0f2fe;
+      color: #0c4a6e;
+      border: 1px solid #bae6fd;
+      cursor: help;
     }
+    .mode-pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #0284c7;
+    }
+    .mode-pill.live {
+      background: #ccfbf1;
+      color: #115e59;
+      border-color: #99f6e4;
+    }
+    .mode-pill.live::before { background: #0f766e; }
+    .mode-pill.error {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fecaca;
+    }
+    .mode-pill.error::before { background: #dc2626; }
+
+    /* Cards */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 11px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     .card h2 {
-      margin: 0 0 7px 0;
-      font-size: 0.74rem;
+      margin: 0 0 8px 0;
+      font-size: 0.73rem;
+      font-weight: 750;
       text-transform: uppercase;
       letter-spacing: 0.045em;
       color: var(--navy);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
     }
-    .preset-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Card 1: Presets & Blurb */
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
     .preset-btn {
       border: 1px solid var(--border);
       background: #fff;
       color: #1e293b;
-      padding: 4px 7px;
-      border-radius: 5px;
-      font-size: 0.70rem;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 0.71rem;
       cursor: pointer;
-      font-weight: 500;
+      font-weight: 550;
       transition: all 0.12s ease;
     }
-    .preset-btn:hover { border-color: var(--teal); color: var(--navy); }
-    .preset-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
-    .method-row { display: flex; gap: 10px; font-size: 0.72rem; margin: 2px 0 7px 0; flex-wrap: wrap; }
-    .method-row label { display: flex; align-items: center; gap: 3px; cursor: pointer; }
+    .preset-btn:hover {
+      border-color: var(--teal);
+      color: var(--navy);
+      background: #f8fafc;
+    }
+    .preset-btn.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+      font-weight: 650;
+    }
+    .preset-blurb {
+      margin: 8px 0 0 0;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--soft);
+      border-left: 3px solid var(--teal);
+      font-size: 0.71rem;
+      color: #334155;
+      line-height: 1.35;
+    }
+
+    /* Collapsible Weights & Scoring Rules Drawer */
+    .weights-drawer {
+      margin-top: 8px;
+      border: 1px solid var(--border-soft);
+      border-radius: 7px;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+    .weights-drawer summary {
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 9px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.71rem;
+      font-weight: 650;
+      color: var(--navy);
+    }
+    .weights-drawer summary::-webkit-details-marker { display: none; }
+    .weights-drawer summary:hover { background: #eef3f7; }
+    .summary-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .summary-chevron {
+      display: inline-block;
+      font-size: 0.68rem;
+      color: var(--muted);
+      transition: transform 0.16s ease;
+    }
+    .weights-drawer[open] .summary-chevron {
+      transform: rotate(90deg);
+    }
+    .method-badge {
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+    .drawer-body {
+      padding: 8px 10px 9px 10px;
+      border-top: 1px solid var(--border-soft);
+      background: #fff;
+    }
+    .drawer-sublabel {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .method-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.71rem;
+      margin: 0 0 9px 0;
+    }
+    .method-row label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      padding: 3px 6px;
+      border-radius: 5px;
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+    }
+    .method-row label:hover { border-color: var(--border); }
     .slider-row { margin-bottom: 6px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 0.72rem; margin-bottom: 1px; }
-    input[type="range"] { width: 100%; accent-color: var(--teal); cursor: pointer; height: 14px; margin: 0; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.71rem;
+      margin-bottom: 1px;
+      color: #1e293b;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal);
+      cursor: pointer;
+      height: 14px;
+      margin: 0;
+    }
     .weight-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 4px;
-      font-size: 0.70rem;
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 0.69rem;
+      gap: 6px;
     }
     .weight-sum { color: var(--teal); font-weight: 700; }
+    .min-filter-row {
+      margin-top: 6px;
+    }
+    .min-filter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.70rem;
+      color: #334155;
+      margin-bottom: 1px;
+    }
+
+    /* Buttons */
     .pin-btn {
       border: 1px solid var(--navy);
       background: #fff;
       color: var(--navy);
       border-radius: 5px;
       padding: 3px 8px;
-      font-size: 0.69rem;
-      font-weight: 600;
+      font-size: 0.66rem;
+      font-weight: 650;
       cursor: pointer;
+      text-transform: none;
+      letter-spacing: 0;
     }
     .pin-btn:hover { background: var(--soft); }
     .pin-btn.pinned { background: var(--amber); border-color: var(--amber); color: #fff; }
-    .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; text-align: center; margin-bottom: 8px; }
-    .gauge-box svg { width: 78px; height: 78px; transform: rotate(-90deg); }
-    .gauge-bg { fill: none; stroke: #e2e8f0; stroke-width: 9; }
-    .gauge-fg { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 0.3s ease; }
-    .gauge-val { font-size: 0.96rem; font-weight: 700; color: var(--navy); margin-top: -50px; position: relative; }
-    .gauge-lbl { font-size: 0.67rem; color: var(--muted); margin-top: 30px; }
-    .pin-banner {
-      background: #fffbeb;
-      border: 1px solid #fcd34d;
-      color: #92400e;
-      font-size: 0.68rem;
-      padding: 4px 7px;
+    .btn-sm {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      padding: 3px 8px;
       border-radius: 5px;
-      margin-bottom: 6px;
+      font-size: 0.66rem;
+      cursor: pointer;
+      font-weight: 650;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .btn-sm:hover { background: var(--soft); }
+
+    /* Card 2: Gauges & Table */
+    .pin-banner {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: #92400e;
+      font-size: 0.69rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      margin-bottom: 7px;
       display: none;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
     }
     .pin-banner.show { display: flex; }
+
+    .gauges {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .gauge-box {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+    }
+    .gauge-ring {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      flex-shrink: 0;
+    }
+    .gauge-ring svg {
+      width: 58px;
+      height: 58px;
+      transform: rotate(-90deg);
+      display: block;
+    }
+    .gauge-bg { fill: none; stroke: #e2e8f0; stroke-width: 7; }
+    .gauge-fg { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset 0.28s ease; }
+    .gauge-val {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 750;
+      color: var(--navy);
+    }
+    .gauge-lbl {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #334155;
+      line-height: 1.25;
+    }
+    .gauge-sub {
+      display: block;
+      font-size: 0.62rem;
+      font-weight: 450;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
     table.site-tbl {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.67rem;
+      font-size: 0.69rem;
     }
     table.site-tbl th {
       text-align: left;
       font-weight: 700;
       color: var(--muted);
       border-bottom: 1px solid var(--border);
-      padding: 3px 2px;
-      font-size: 0.64rem;
+      padding: 4px 3px;
+      font-size: 0.63rem;
+      white-space: nowrap;
     }
-    table.site-tbl th.num, table.site-tbl td.num { text-align: right; }
-    table.site-tbl tr.site-row { cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+    table.site-tbl th[title] { cursor: help; }
+    table.site-tbl th.num, table.site-tbl td.num { text-align: right; white-space: nowrap; }
+    table.site-tbl tr.site-row {
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      transition: background 0.1s ease;
+    }
     table.site-tbl tr.site-row:hover { background: #eef6fb; }
     table.site-tbl tr.site-row.selected { background: #dbeafe; font-weight: 600; }
-    table.site-tbl td { padding: 3.5px 2px; vertical-align: middle; }
+    table.site-tbl td {
+      padding: 4px 3px;
+      vertical-align: middle;
+    }
     table.site-tbl tr.nodev-row {
       background: #f1f5f9;
       color: #475569;
@@ -171,97 +457,209 @@
     }
     .badge-mills {
       display: inline-block;
-      font-size: 0.58rem;
+      font-size: 0.56rem;
       font-weight: 700;
       padding: 0px 4px;
       border-radius: 3px;
       background: #fef3c7;
       color: #92400e;
       margin-left: 2px;
+      vertical-align: middle;
     }
-    .badge-add {
-      color: var(--coral);
-      font-weight: 700;
-    }
+    .badge-add { color: var(--coral); font-weight: 700; }
+    .badge-none { color: #64748b; }
     .badge-inc {
-      font-size: 0.58rem;
+      font-size: 0.59rem;
+      font-weight: 600;
       color: #7c2d12;
       background: #ffedd5;
-      padding: 0 3px;
+      padding: 1px 4px;
       border-radius: 3px;
+      cursor: help;
     }
     .delta-up { color: #0f766e; font-weight: 700; }
     .delta-dn { color: #c2410c; font-weight: 700; }
-    .detail-grid {
+    .caveat-note {
+      font-size: 0.65rem;
+      color: #5b6b7d;
+      line-height: 1.35;
+      margin-top: 6px;
+    }
+
+    /* Card 3: Site Inspector & Bridge Detour */
+    .site-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .site-title {
+      font-size: 0.80rem;
+      font-weight: 750;
+      color: var(--navy);
+    }
+    .site-meta {
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+    .stat-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 4px 8px;
-      font-size: 0.70rem;
-      background: var(--soft);
-      padding: 7px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
+      gap: 6px;
       margin-bottom: 7px;
     }
-    .util-row {
-      display: flex;
-      gap: 4px;
-      margin-top: 5px;
-      flex-wrap: wrap;
+    .stat-tile {
+      background: var(--soft);
+      border: 1px solid var(--border-soft);
+      border-radius: 7px;
+      padding: 6px 8px;
     }
-    .util-chip {
+    .stat-k {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .stat-v {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .stat-sub {
       font-size: 0.64rem;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: #fef2f2;
-      color: #991b1b;
-      border: 1px solid #fecaca;
-      font-weight: 600;
+      color: #475569;
+      margin-top: 2px;
+      line-height: 1.28;
+    }
+    .util-note {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid var(--amber);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 0.67rem;
+      color: #475569;
+      line-height: 1.32;
+      margin-bottom: 8px;
+    }
+    .util-note strong { color: #92400e; }
+
+    #detourBox {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 9px;
+    }
+    .detour-title {
+      font-size: 0.67rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.035em;
+      color: var(--navy);
+      margin: 0 0 6px 0;
     }
     select {
       width: 100%;
-      padding: 4px 6px;
+      padding: 5px 7px;
       border: 1px solid var(--border);
-      border-radius: 5px;
+      border-radius: 6px;
       background: #fff;
       font-size: 0.72rem;
       margin-bottom: 6px;
+      color: var(--text);
     }
-    .check-label { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; cursor: pointer; margin-bottom: 4px; }
+    .check-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.71rem;
+      cursor: pointer;
+      margin-bottom: 5px;
+      color: #1e293b;
+    }
     .route-metrics {
-      margin-top: 5px;
+      margin-top: 6px;
       font-size: 0.70rem;
-      background: #f8fafc;
-      border: 1px solid var(--border);
+      background: #fff;
+      border: 1px solid var(--border-soft);
       border-radius: 6px;
       padding: 6px 8px;
+      line-height: 1.35;
     }
     .delay-badge {
       display: inline-block;
-      padding: 1px 5px;
+      padding: 1px 6px;
       border-radius: 4px;
       font-weight: 700;
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       background: #ffedd5;
       color: var(--coral);
-      margin-left: 4px;
+      margin-left: 5px;
     }
+
+    /* Footer */
+    .status-foot {
+      font-size: 0.67rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 3px 0 3px;
+    }
+
+    /* Collapsible Map Legend */
     .legend {
-      background: rgba(255, 255, 255, 0.95);
-      padding: 8px 10px;
-      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 8px;
       border: 1px solid var(--border);
-      font-size: 0.69rem;
-      line-height: 1.5;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+      font-size: 0.68rem;
+      line-height: 1.48;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+      min-width: 170px;
+      overflow: hidden;
+    }
+    .legend-toggle {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-family: inherit;
+      font-size: 0.70rem;
+      font-weight: 700;
+      color: var(--navy);
+      cursor: pointer;
+    }
+    .legend-toggle:hover { background: var(--soft); }
+    #legendArrow { font-size: 0.78rem; color: var(--muted); line-height: 1; }
+    .legend-body {
+      padding: 0 10px 8px 10px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .legend.collapsed .legend-body { display: none; }
+    .legend-body .leg-sub {
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 0.63rem;
+      margin: 5px 0 2px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
     }
     .legend i {
       display: inline-block;
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       margin-right: 6px;
       vertical-align: middle;
       border: 1px solid #64748b;
+      border-radius: 2px;
     }
     .legend .line-swatch {
       display: inline-block;
@@ -270,163 +668,382 @@
       margin-right: 6px;
       vertical-align: middle;
     }
-    .btn-sm {
+
+    /* === First-Visit Welcome Modal === */
+    #welcomeBackdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.54);
+      backdrop-filter: blur(2px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    #welcomeBackdrop.open { display: flex; }
+    .welcome-card {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 470px;
+      width: 100%;
+      padding: 22px 24px 20px 24px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.28);
+      border: 1px solid var(--border);
+    }
+    .welcome-eyebrow {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--teal);
+      background: var(--teal-soft);
+      border: 1px solid #99f6e4;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .welcome-card h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.24rem;
+      color: var(--navy);
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+    }
+    .welcome-card p {
+      margin: 0 0 12px 0;
+      font-size: 0.82rem;
+      color: #334155;
+      line-height: 1.48;
+    }
+    .welcome-list {
+      margin: 0 0 16px 0;
+      padding-left: 18px;
+      font-size: 0.78rem;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+    .welcome-list li { margin-bottom: 5px; }
+    .welcome-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-primary {
+      border: 1px solid var(--teal);
+      background: var(--teal);
+      color: #fff;
+      padding: 8px 15px;
+      border-radius: 7px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--teal-dark); }
+    .btn-secondary {
       border: 1px solid var(--border);
       background: #fff;
-      color: var(--navy);
-      padding: 2px 7px;
-      border-radius: 4px;
-      font-size: 0.67rem;
-      cursor: pointer;
+      color: #334155;
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 0.79rem;
       font-weight: 600;
+      cursor: pointer;
     }
-    .btn-sm:hover { background: var(--soft); }
-    .status-foot {
-      font-size: 0.68rem;
-      color: var(--muted);
+    .btn-secondary:hover { background: var(--soft); color: var(--navy); }
+
+    /* === Interactive Spotlight Tour === */
+    #tourSpotlight {
+      position: fixed;
+      z-index: 2005;
+      border-radius: 10px;
+      border: 2.5px solid #14b8a6;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.56), 0 0 0 6px rgba(20, 184, 166, 0.25);
+      pointer-events: none;
+      display: none;
+      transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+    }
+    #tourSpotlight.active { display: block; }
+    #tourCard {
+      position: fixed;
+      z-index: 2010;
+      width: 340px;
+      max-width: calc(100vw - 24px);
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px 13px 16px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.30);
+      display: none;
+    }
+    #tourCard.active { display: block; }
+    .tour-top {
       display: flex;
       justify-content: space-between;
-      padding: 0 2px;
+      align-items: center;
+      margin-bottom: 6px;
     }
-    .caveat-note {
+    .tour-step-pill {
       font-size: 0.65rem;
-      color: #64748b;
-      line-height: 1.35;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--teal);
+      background: var(--teal-soft);
+      border: 1px solid #99f6e4;
+      padding: 2px 8px;
+      border-radius: 999px;
     }
+    .tour-skip-x {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .tour-skip-x:hover { color: var(--text); text-decoration: underline; }
+    #tourCard h3 {
+      margin: 0 0 6px 0;
+      font-size: 0.94rem;
+      color: var(--navy);
+      line-height: 1.28;
+    }
+    #tourCard p {
+      margin: 0 0 12px 0;
+      font-size: 0.77rem;
+      color: #334155;
+      line-height: 1.46;
+    }
+    .tour-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .tour-dots {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .tour-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #cbd5e1;
+    }
+    .tour-dot.active {
+      width: 16px;
+      border-radius: 999px;
+      background: var(--teal);
+    }
+    .tour-btns {
+      display: flex;
+      gap: 6px;
+    }
+    .tour-nav-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.73rem;
+      font-weight: 650;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #334155;
+    }
+    .tour-nav-btn:hover:not(:disabled) { background: var(--soft); color: var(--navy); }
+    .tour-nav-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .tour-nav-btn.primary {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #fff;
+    }
+    .tour-nav-btn.primary:hover { background: var(--teal-dark); }
+
     @media (max-width: 900px) {
-      .app-shell { grid-template-columns: 1fr; grid-template-rows: 52vh auto; height: auto; }
+      .app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: 52vh auto;
+        height: auto;
+        overflow: visible;
+      }
       #map { height: 52vh; }
+      #tourCard {
+        left: 12px !important;
+        right: 12px !important;
+        bottom: 12px !important;
+        top: auto !important;
+        width: auto;
+      }
     }
   </style>
 </head>
 <body>
 <div class="app-shell">
-  <aside class="sidebar">
-    <header>
-      <h1>Council Bluffs Data Center Siting SDSS</h1>
-      <p class="subtitle">GTECH 361 &bull; Pottawattamie &amp; Mills Counties (Iowa DOT Limit)</p>
+  <aside class="sidebar" id="sidebar">
+    <header id="appHeader">
+      <div class="header-top">
+        <h1>Council Bluffs Data Center Siting</h1>
+        <button id="btnTour" class="tour-btn" type="button" title="Start a quick 5-step guided walkthrough">
+          <span class="tour-q">?</span> Guided Tour
+        </button>
+      </div>
+      <p class="subtitle">Compare 10 industrial sites across competing community and infrastructure priorities.</p>
       <div class="pill-row">
-        <span id="modePill" class="mode-pill">Detecting backend...</span>
-        <span class="spec-pill">Fixed 50 MW &bull; 10.0 ac &bull; 15 m</span>
+        <span id="modePill" class="mode-pill" title="Checking data backend...">Detecting mode...</span>
       </div>
     </header>
 
-    <!-- 1. Stakeholder Archetypes -->
-    <section class="card">
-      <h2>1. Stakeholder Profiles</h2>
+    <!-- 1. Stakeholder Viewpoint -->
+    <section class="card" id="cardViewpoint">
+      <h2>1. Pick a Viewpoint</h2>
       <div class="preset-grid" id="presetGrid"></div>
+      <p class="preset-blurb" id="presetBlurb"></p>
+
+      <details class="weights-drawer" id="weightsDrawer">
+        <summary>
+          <span class="summary-left">
+            <span class="summary-chevron">&#9654;</span>
+            <span>Customize Weights &amp; Scoring Rules</span>
+          </span>
+          <span class="method-badge" id="methodBadge">Weighted Avg</span>
+        </summary>
+        <div class="drawer-body">
+          <div class="drawer-sublabel">Scoring Rule</div>
+          <div class="method-row">
+            <label title="Weighted Linear Combination (WLC): multiplies each factor score by its slider weight and adds them up. High scores in one area can offset weak scores in another.">
+              <input type="radio" name="mcdaMethod" value="wlc" checked />
+              <span><strong>Weighted Average</strong> (WLC)</span>
+            </label>
+            <label title="Non-compensatory Fuzzy-AND: each site is judged strictly by its single weakest factor. Slider weights are ignored.">
+              <input type="radio" name="mcdaMethod" value="fuzzy_and" />
+              <span><strong>Strict Minimum</strong> (Fuzzy-AND)</span>
+            </label>
+            <label title="Compromise Fuzzy-GAMMA (gamma = 0.7): blends strict minimum and optimistic sum to reward balanced sites without ignoring weak spots. Slider weights are ignored.">
+              <input type="radio" name="mcdaMethod" value="fuzzy_gamma" />
+              <span><strong>Compromise Blend</strong> (Fuzzy-GAMMA, &gamma;=0.7)</span>
+            </label>
+          </div>
+          <div class="drawer-sublabel">Factor Priorities (Auto-Balance to 100%)</div>
+          <div id="sliderBox">
+            <div class="slider-row">
+              <div class="slider-head"><span>Distance from Homes</span><strong id="lblSep">25.0%</strong></div>
+              <input id="slSep" type="range" min="0" max="100" value="25" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>No Extra Land Needed</span><strong id="lblLand">15.0%</strong></div>
+              <input id="slLand" type="range" min="0" max="100" value="15" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Flood &amp; Wetland Safety</span><strong id="lblEnv">20.0%</strong></div>
+              <input id="slEnv" type="range" min="0" max="100" value="20" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Power &amp; Road Access</span><strong id="lblInfra">20.0%</strong></div>
+              <input id="slInfra" type="range" min="0" max="100" value="20" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>30-Min Worker Pool</span><strong id="lblWork">20.0%</strong></div>
+              <input id="slWork" type="range" min="0" max="100" value="20" />
+            </div>
+          </div>
+          <div class="weight-bar">
+            <span class="weight-sum" id="weightSum">Normalized Sum: 1.0000 (Valid)</span>
+          </div>
+          <div class="min-filter-row">
+            <div class="min-filter-head">
+              <span>Hide sites below score</span>
+              <strong id="lblMinScore">0.00</strong>
+            </div>
+            <input id="slMinScore" type="range" min="0" max="99" value="0" />
+          </div>
+        </div>
+      </details>
     </section>
 
-    <!-- 2. MCDA Weights & Aggregation Rule -->
-    <section class="card">
+    <!-- 2. Site Rankings & Scorecard -->
+    <section class="card" id="cardRankings">
       <h2>
-        <span>2. MCDA Criteria &amp; Rule</span>
-        <button id="btnPin" class="pin-btn" type="button">Pin Scenario</button>
-      </h2>
-      <div class="method-row">
-        <label><input type="radio" name="mcdaMethod" value="wlc" checked /> WLC</label>
-        <label><input type="radio" name="mcdaMethod" value="fuzzy_and" /> Fuzzy-AND</label>
-        <label><input type="radio" name="mcdaMethod" value="fuzzy_gamma" /> Fuzzy-GAMMA (&gamma;=0.7)</label>
-      </div>
-      <div id="sliderBox">
-        <div class="slider-row">
-          <div class="slider-head"><span>Residential Separation Gain &amp; Buffer</span><strong id="lblSep">25.0%</strong></div>
-          <input id="slSep" type="range" min="0" max="100" value="25" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Land Efficiency (Low Added Acres)</span><strong id="lblLand">15.0%</strong></div>
-          <input id="slLand" type="range" min="0" max="100" value="15" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Environmental &amp; Terrain Avoidance</span><strong id="lblEnv">20.0%</strong></div>
-          <input id="slEnv" type="range" min="0" max="100" value="20" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Power &amp; Street Proximity</span><strong id="lblInfra">20.0%</strong></div>
-          <input id="slInfra" type="range" min="0" max="100" value="20" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>30-Min Worker Access (IA/NE)</span><strong id="lblWork">20.0%</strong></div>
-          <input id="slWork" type="range" min="0" max="100" value="20" />
-        </div>
-      </div>
-      <div class="weight-bar">
-        <span class="weight-sum" id="weightSum">Normalized Sum: 1.0000 (Valid)</span>
-        <span style="font-size:0.68rem; color:var(--muted);">Min Score: <strong id="lblMinScore">0.00</strong></span>
-      </div>
-      <input id="slMinScore" type="range" min="0" max="99" value="0" style="margin-top:3px;" />
-    </section>
-
-    <!-- 3. Live Multi-Criteria Scorecard & Site Table -->
-    <section class="card">
-      <h2>
-        <span>3. Live Scorecard &amp; Trade-Offs</span>
-        <button id="btnZoomAll" class="btn-sm" type="button">Reset View</button>
+        <span>2. Site Rankings</span>
+        <span class="card-actions">
+          <button id="btnPin" class="pin-btn" type="button" title="Save the current rankings so you can see how other viewpoints shift sites up or down">Pin to Compare</button>
+          <button id="btnZoomAll" class="btn-sm" type="button" title="Zoom back out to show all 10 candidate sites">Reset Map</button>
+        </span>
       </h2>
       <div id="pinBanner" class="pin-banner">
-        <span id="pinText">Pinned: --</span>
-        <button id="btnClearPin" class="btn-sm" type="button" style="padding:1px 5px;">Clear</button>
+        <span id="pinText">Comparing against: --</span>
+        <button id="btnClearPin" class="btn-sm" type="button" style="padding:1px 6px;">Clear</button>
       </div>
       <div class="gauges">
         <div class="gauge-box">
-          <svg viewBox="0 0 100 100">
-            <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
-            <circle id="gaugeMeanArc" class="gauge-fg" stroke="#0f766e" cx="50" cy="50" r="40"></circle>
-          </svg>
-          <div class="gauge-val" id="gaugeMeanVal">--</div>
-          <div class="gauge-lbl">Shortlist Mean Score</div>
+          <div class="gauge-ring">
+            <svg viewBox="0 0 72 72">
+              <circle class="gauge-bg" cx="36" cy="36" r="28"></circle>
+              <circle id="gaugeMeanArc" class="gauge-fg" stroke="#0f766e" cx="36" cy="36" r="28"></circle>
+            </svg>
+            <div class="gauge-val" id="gaugeMeanVal">--</div>
+          </div>
+          <div class="gauge-lbl">Average Site Score<span class="gauge-sub">Across visible sites</span></div>
         </div>
         <div class="gauge-box">
-          <svg viewBox="0 0 100 100">
-            <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
-            <circle id="gaugeHighArc" class="gauge-fg" stroke="#14365d" cx="50" cy="50" r="40"></circle>
-          </svg>
-          <div class="gauge-val" id="gaugeHighVal">--</div>
-          <div class="gauge-lbl">High Suitability (&ge;0.65)</div>
+          <div class="gauge-ring">
+            <svg viewBox="0 0 72 72">
+              <circle class="gauge-bg" cx="36" cy="36" r="28"></circle>
+              <circle id="gaugeHighArc" class="gauge-fg" stroke="#14365d" cx="36" cy="36" r="28"></circle>
+            </svg>
+            <div class="gauge-val" id="gaugeHighVal">--</div>
+          </div>
+          <div class="gauge-lbl">High-Scoring Sites<span class="gauge-sub">Share scoring &ge; 65%</span></div>
         </div>
       </div>
       <table class="site-tbl">
         <thead>
           <tr>
-            <th>#</th>
-            <th>Site</th>
-            <th class="num">Score</th>
-            <th class="num">&Delta;Rk</th>
-            <th class="num">+Sep</th>
-            <th class="num">+Ac</th>
-            <th class="num">Workers</th>
+            <th title="Overall rank under the active viewpoint">#</th>
+            <th title="Candidate industrial parcel ID and street corridor">Site</th>
+            <th class="num" title="Suitability score from 0.000 (weakest) to 1.000 (strongest)">Score</th>
+            <th class="num" title="Rank change compared with your pinned baseline scenario">Shift</th>
+            <th class="num" title="Extra distance gained from nearby homes when shifting from the Baseline to the Wider 10-acre footprint">Buffer Gain</th>
+            <th class="num" title="Additional adjoining acreage required to fit the Wider 10-acre footprint">Extra Land</th>
           </tr>
         </thead>
         <tbody id="siteTableBody"></tbody>
       </table>
-      <div class="caveat-note" style="margin-top:5px;">
-        Click any site row to inspect Baseline vs. Wider 10.0 ac layouts and 30-min workforce reach. Mills Co. A-2 (242.92 ac) shown on map as rezoning-required context only.
+      <div class="caveat-note">
+        Click any row or colored parcel on the map to zoom into its building footprints and Omaha commute. Yellow Mills County A-2 parcel (242.92 ac) is shown as rezoning-required context only.
       </div>
     </section>
 
-    <!-- 4. Selected Site Layout & Workforce Routing -->
-    <section class="card">
-      <h2>4. Layout &amp; Workforce Routing Inspector</h2>
-      <div id="siteDetailBox" class="detail-grid">
-        <div><strong>Select a site</strong></div><div>Click map or table row</div>
+    <!-- 3. Selected Site & Bridge Detour -->
+    <section class="card" id="cardInspector">
+      <h2>3. Selected Site &amp; Bridge Detour</h2>
+      <div id="siteDetailBox">
+        <div class="site-head"><span class="site-title">Select a site</span><span class="site-meta">Click a map parcel or ranking row</span></div>
       </div>
-      <div class="util-row" id="utilityChips">
-        <span class="util-chip">Power: Unconfirmed</span>
-        <span class="util-chip">Water: Unconfirmed</span>
-        <span class="util-chip">Sewer: Unconfirmed</span>
+      <div class="util-note" id="utilityNote">
+        <strong>Utility sign-off still needed:</strong> Power, water, and sewer capacity are unconfirmed in public records.
       </div>
-      <div style="margin-top:8px;">
-        <label style="font-size:0.68rem; font-weight:700; color:var(--muted); display:block; margin-bottom:2px;">Inbound Omaha / Regional Origin</label>
-        <select id="originSelect">
-          <option value="downtown_omaha">Downtown Omaha, NE &rarr; Selected Site</option>
-          <option value="south_omaha">South Omaha, NE &rarr; CB01/CB02/CB04/CB09</option>
-          <option value="bellevue">Bellevue, NE &rarr; CB01/CB02/CB04/CB09</option>
-          <option value="west_omaha">West Omaha, NE &rarr; CB01/CB02/CB04/CB09</option>
-        </select>
-        <label class="check-label">
-          <input id="chkCloseBridge" type="checkbox" /> Simulate I-480 Bridge Closure Detour
+      <div id="detourBox">
+        <p class="detour-title">Commute &amp; Bridge Detour</p>
+        <label class="check-label" title="Overlay the shaded 30-minute inbound driving zone around the selected site">
+          <input id="chkShowIso" type="checkbox" />
+          <span>Show 30-Min Commute Area on map</span>
         </label>
-        <div class="route-metrics" id="routeMetrics">Select a site to display 30-min catchment and Missouri River route.</div>
+        <label for="originSelect" style="font-size:0.66rem; font-weight:700; color:var(--muted); display:block; margin:5px 0 2px 0;">Commute Starting Point</label>
+        <select id="originSelect">
+          <option value="downtown_omaha">Downtown Omaha, NE</option>
+          <option value="south_omaha">South Omaha, NE (top 4 sites)</option>
+          <option value="bellevue">Bellevue, NE (top 4 sites)</option>
+          <option value="west_omaha">West Omaha, NE (top 4 sites)</option>
+        </select>
+        <label class="check-label" title="Close the I-480 Missouri River bridge to see whether workers must detour to another crossing">
+          <input id="chkCloseBridge" type="checkbox" />
+          <span>Simulate I-480 Bridge Closure</span>
+        </label>
+        <div class="route-metrics" id="routeMetrics">Select a site to preview its Omaha route and detour impact.</div>
       </div>
     </section>
 
@@ -438,18 +1055,78 @@
   <main id="map"></main>
 </div>
 
+<!-- First-Visit Welcome Modal -->
+<div id="welcomeBackdrop" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+  <div class="welcome-card">
+    <span class="welcome-eyebrow">Quick Intro &bull; Council Bluffs, IA</span>
+    <h2 id="welcomeTitle">Where should a 50 MW data center go?</h2>
+    <p>This interactive map compares <strong>10 industrial parcels</strong> in Council Bluffs (including the southern Mills County area). Every choice involves trade-offs between nearby homes, extra land, floodplains, power lines, and worker commute access.</p>
+    <ul class="welcome-list">
+      <li><strong>No single "best" site:</strong> Switching viewpoints reorders the map immediately.</li>
+      <li><strong>Footprint check:</strong> Each site compares a compact 10-acre layout against a wider layout pushed farther from homes.</li>
+      <li><strong>Bridge stress test:</strong> Simulate an I-480 closure to test worker detour delays from Omaha.</li>
+    </ul>
+    <div class="welcome-actions">
+      <button id="btnWelcomeSkip" class="btn-secondary" type="button">Skip to Map</button>
+      <button id="btnWelcomeStart" class="btn-primary" type="button">Start 30-Second Tour</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5-Step Spotlight Tour Overlay -->
+<div id="tourSpotlight" aria-hidden="true"></div>
+<div id="tourCard" role="dialog" aria-modal="false" aria-labelledby="tourTitle">
+  <div class="tour-top">
+    <span class="tour-step-pill" id="tourStepPill">Step 1 of 5</span>
+    <button id="tourSkipBtn" class="tour-skip-x" type="button">Skip tour</button>
+  </div>
+  <h3 id="tourTitle"></h3>
+  <p id="tourBody"></p>
+  <div class="tour-nav">
+    <div class="tour-dots" id="tourDots"></div>
+    <div class="tour-btns">
+      <button id="tourBackBtn" class="tour-nav-btn" type="button">&larr; Back</button>
+      <button id="tourNextBtn" class="tour-nav-btn primary" type="button">Next &rarr;</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // === 1. Stakeholder Presets (6 proposal profiles + Balanced + Strict Floor) ===
 const PRESETS = [
-  { id: "balanced",    name: "Balanced",          w: [25, 15, 20, 20, 20], method: "wlc" },
-  { id: "developers",  name: "Developers",        w: [5, 30, 10, 35, 20],  method: "wlc" },
-  { id: "residents",   name: "Residents",         w: [55, 5, 20, 10, 10],  method: "wlc" },
-  { id: "ej",          name: "EJ Advocates",      w: [45, 5, 35, 5, 10],   method: "wlc" },
-  { id: "utilities",   name: "Utilities",         w: [5, 10, 25, 50, 10],  method: "wlc" },
-  { id: "local_gov",   name: "Local Gov.",        w: [20, 20, 25, 15, 20], method: "wlc" },
-  { id: "workers",     name: "Workers & Unions",  w: [10, 10, 10, 15, 55], method: "wlc" },
-  { id: "fuzzy_floor", name: "Strict Floor (AND)", w: [20, 20, 20, 20, 20], method: "fuzzy_and" }
+  {
+    id: "balanced", name: "Balanced", w: [25, 15, 20, 20, 20], method: "wlc",
+    blurb: "Weighs home separation slightly highest (25%) while balancing land, hazards, power/roads, and worker access."
+  },
+  {
+    id: "developers", name: "Developers", w: [5, 30, 10, 35, 20], method: "wlc",
+    blurb: "Prioritizes nearby power and roads (35%) and avoiding extra land purchases (30%) for faster, cheaper construction."
+  },
+  {
+    id: "residents", name: "Residents", w: [55, 5, 20, 10, 10], method: "wlc",
+    blurb: "Strongly favors keeping the data center farther from homes (55%) plus avoiding flood and wetland hazards (20%)."
+  },
+  {
+    id: "ej", name: "EJ Advocates", w: [45, 5, 35, 5, 10], method: "wlc",
+    blurb: "Environmental Justice view puts nearly all emphasis on residential buffers (45%) and flood/wetland safety (35%)."
+  },
+  {
+    id: "utilities", name: "Utilities", w: [5, 10, 25, 50, 10], method: "wlc",
+    blurb: "Focuses half the score on power-line and road access (50%), with environmental safety second (25%)."
+  },
+  {
+    id: "local_gov", name: "Local Gov.", w: [20, 20, 25, 15, 20], method: "wlc",
+    blurb: "Balances tax-base growth, minimal extra land, flood safety (25%), home buffers, and regional jobs."
+  },
+  {
+    id: "workers", name: "Workers & Unions", w: [10, 10, 10, 15, 55], method: "wlc",
+    blurb: "Prioritizes sites reachable within a 30-minute drive for the largest Iowa/Nebraska workforce (55%)."
+  },
+  {
+    id: "fuzzy_floor", name: "Strict Floor", w: [20, 20, 20, 20, 20], method: "fuzzy_and",
+    blurb: "Judges each site strictly by its single weakest factor (Fuzzy-AND). High scores cannot hide a weak spot."
+  }
 ];
 
 const ORIGINS = {
@@ -472,6 +1149,9 @@ const SHORT_NAMES = {
   CB10: "S. 29th St Ind."
 };
 
+const DEFAULT_BOUNDS = [[41.145, -95.950], [41.275, -95.775]];
+const TOUR_STORAGE_KEY = "cb_sdss_tour_seen";
+
 let appMode = "static_github";
 let staticBaseFeatures = null;
 let staticLayoutsGeojson = null;
@@ -485,7 +1165,8 @@ let activeOriginCoord = [...ORIGINS.downtown_omaha.coord];
 let debounceTimer = null;
 
 // === 2. Leaflet Map Setup (Free No-API-Key Basemaps) ===
-const map = L.map("map", { preferCanvas: true }).setView([41.225, -95.845], 11);
+const map = L.map("map", { preferCanvas: true });
+map.fitBounds(DEFAULT_BOUNDS, { padding: [24, 24] });
 
 const esriGray = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
@@ -503,22 +1184,42 @@ const osmTiles = L.tileLayer(
 );
 
 const contextGroup = L.layerGroup().addTo(map);
-const isoGroup = L.layerGroup().addTo(map);
+const isoGroup = L.layerGroup(); // Off by default so the 10 sites stand out cleanly
 const sitesGroup = L.layerGroup().addTo(map);
 const layoutsGroup = L.layerGroup().addTo(map);
 const routeGroup = L.layerGroup().addTo(map);
 
 L.control.layers(
-  { "Esri Light Gray": esriGray, "Esri Aerial Imagery": esriSat, "OpenStreetMap": osmTiles },
+  { "Light Gray Map": esriGray, "Aerial Imagery": esriSat, "OpenStreetMap": osmTiles },
   {
-    "Boundary & Context": contextGroup,
-    "30-Min Catchment": isoGroup,
-    "Shortlisted Sites (10)": sitesGroup,
-    "Baseline vs. Wider Layouts": layoutsGroup,
+    "City & County Boundaries": contextGroup,
+    "30-Min Commute Area": isoGroup,
+    "Candidate Sites (10)": sitesGroup,
+    "10-Ac Building Footprints": layoutsGroup,
     "Omaha-Site Route": routeGroup
   },
   { collapsed: true }
 ).addTo(map);
+
+// Keep #chkShowIso synced with Leaflet's layers control
+const chkShowIso = document.getElementById("chkShowIso");
+chkShowIso.addEventListener("change", () => {
+  if (chkShowIso.checked) {
+    if (!map.hasLayer(isoGroup)) map.addLayer(isoGroup);
+    loadIsochrone(selectedSiteId);
+  } else {
+    if (map.hasLayer(isoGroup)) map.removeLayer(isoGroup);
+  }
+});
+map.on("overlayadd", (e) => {
+  if (e.layer === isoGroup) {
+    chkShowIso.checked = true;
+    loadIsochrone(selectedSiteId);
+  }
+});
+map.on("overlayremove", (e) => {
+  if (e.layer === isoGroup) chkShowIso.checked = false;
+});
 
 // ColorBrewer Color-Blind-Safe Sequential YlGnBu Palette
 function getScoreColor(s) {
@@ -528,21 +1229,40 @@ function getScoreColor(s) {
          s >= 0.30 ? "#a8ddb5" : "#f0f9e8";
 }
 
+// Collapsible Map Legend
 const legend = L.control({ position: "bottomright" });
 legend.onAdd = () => {
   const div = L.DomUtil.create("div", "legend");
+  L.DomEvent.disableClickPropagation(div);
+  L.DomEvent.disableScrollPropagation(div);
   div.innerHTML =
-    "<strong>Suitability Score</strong><br>" +
-    `<i style="background:#084081"></i>0.75 – 1.00 (High)<br>` +
-    `<i style="background:#2b8cbe"></i>0.65 – 0.74<br>` +
-    `<i style="background:#4eb3d3"></i>0.45 – 0.64<br>` +
-    `<i style="background:#a8ddb5"></i>0.30 – 0.44<br>` +
-    `<i style="background:#f0f9e8"></i>0.00 – 0.29<br>` +
-    `<hr style="border:none;border-top:1px solid #cbd5e1;margin:4px 0;">` +
-    `<span class="line-swatch" style="border-top:3px dashed #0f766e;"></span>Baseline 10 ac footprint<br>` +
-    `<span class="line-swatch" style="border-top:3px solid #14365d;"></span>Wider 10 ac footprint<br>` +
-    `<i style="background:#fef3c7;border-color:#b45309;"></i>Mills A-2 (rezoning context)<br>` +
-    `<span class="line-swatch" style="border-top:3px solid #0f766e;"></span>Normal / <span style="color:#c2410c;">- - I-480 Detour</span>`;
+    `<button type="button" class="legend-toggle" id="legendToggle" aria-expanded="true">` +
+    `<span>Map Legend</span><span id="legendArrow">&#9662;</span></button>` +
+    `<div class="legend-body">` +
+    `<div class="leg-sub">Site Score</div>` +
+    `<i style="background:#084081"></i>0.75 &ndash; 1.00 (Strongest)<br>` +
+    `<i style="background:#2b8cbe"></i>0.65 &ndash; 0.74 (High)<br>` +
+    `<i style="background:#4eb3d3"></i>0.45 &ndash; 0.64 (Moderate)<br>` +
+    `<i style="background:#a8ddb5"></i>0.30 &ndash; 0.44 (Lower)<br>` +
+    `<i style="background:#f0f9e8"></i>0.00 &ndash; 0.29 (Weakest)<br>` +
+    `<div class="leg-sub">Footprints &amp; Context</div>` +
+    `<span class="line-swatch" style="border-top:2.5px dashed #0f766e;"></span>Baseline 10 ac layout<br>` +
+    `<span class="line-swatch" style="border-top:2.5px solid #14365d;"></span>Wider 10 ac layout<br>` +
+    `<i style="background:#fde68a;border-color:#b45309;"></i>Mills A-2 (rezoning only)<br>` +
+    `<span class="line-swatch" style="border-top:3px solid #0f766e;"></span>Normal route<br>` +
+    `<span class="line-swatch" style="border-top:3px dashed #c2410c;"></span>I-480 closure detour` +
+    `</div>`;
+  setTimeout(() => {
+    const btn = div.querySelector("#legendToggle");
+    const arrow = div.querySelector("#legendArrow");
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const isCollapsed = div.classList.toggle("collapsed");
+        btn.setAttribute("aria-expanded", String(!isCollapsed));
+        arrow.innerHTML = isCollapsed ? "&#9656;" : "&#9662;";
+      });
+    }
+  }, 0);
   return div;
 };
 legend.addTo(map);
@@ -554,6 +1274,9 @@ const slEnv   = document.getElementById("slEnv");
 const slInfra = document.getElementById("slInfra");
 const slWork  = document.getElementById("slWork");
 const slMin   = document.getElementById("slMinScore");
+const presetBlurb = document.getElementById("presetBlurb");
+const methodBadge = document.getElementById("methodBadge");
+const weightsDrawer = document.getElementById("weightsDrawer");
 
 function getCurrentParams() {
   const method = document.querySelector('input[name="mcdaMethod"]:checked').value;
@@ -576,13 +1299,18 @@ function getCurrentParams() {
   const weightsDisabled = method !== "wlc";
   document.getElementById("sliderBox").style.opacity = weightsDisabled ? "0.45" : "1";
   [slSep, slLand, slEnv, slInfra, slWork].forEach((s) => { s.disabled = weightsDisabled; });
+
   const wtSum = w0 + w1 + w2 + w3 + w4;
   document.getElementById("weightSum").textContent =
     method === "fuzzy_and"
-      ? "Fuzzy-AND: min(5 factors) - weights ignored"
+      ? "Fuzzy-AND: uses each site's weakest factor (sliders ignored)"
       : method === "fuzzy_gamma"
-        ? "Fuzzy-GAMMA (γ=0.7): compromise operator"
+        ? "Fuzzy-GAMMA (γ=0.7): compromise operator (sliders ignored)"
         : `Normalized Sum: ${wtSum.toFixed(4)} (Valid)`;
+
+  methodBadge.textContent =
+    method === "fuzzy_and" ? "Fuzzy-AND" :
+    method === "fuzzy_gamma" ? "Fuzzy-GAMMA" : "Weighted Avg";
 
   return { w_sep: w0, w_land: w1, w_env: w2, w_infra: w3, w_work: w4, min_score: minScore, method };
 }
@@ -640,12 +1368,12 @@ function computeStaticScores(baseFeatures, params) {
 
 // === 5. Scorecard & Map Rendering ===
 function setGauge(arcId, valId, ratio01) {
-  const r = 40, circ = 2 * Math.PI * r;
+  const r = 28, circ = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(1, ratio01));
   const arc = document.getElementById(arcId);
   arc.style.strokeDasharray = circ;
   arc.style.strokeDashoffset = circ * (1 - clamped);
-  document.getElementById(valId).textContent = (clamped * 100).toFixed(1) + "%";
+  document.getElementById(valId).textContent = (clamped * 100).toFixed(0) + "%";
 }
 
 function renderScorecard(features) {
@@ -654,8 +1382,8 @@ function renderScorecard(features) {
     setGauge("gaugeMeanArc", "gaugeMeanVal", 0);
     setGauge("gaugeHighArc", "gaugeHighVal", 0);
     tbody.innerHTML =
-      `<tr><td colspan="7" style="text-align:center;color:#64748b;padding:8px;">No sites meet the minimum score filter.</td></tr>` +
-      `<tr class="nodev-row"><td>—</td><td>No-Development Ref.</td><td class="num">N/A</td><td class="num">—</td><td class="num">0.0 m</td><td class="num">0.00</td><td class="num">0</td></tr>`;
+      `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:10px;">No sites meet your minimum score filter.</td></tr>` +
+      `<tr class="nodev-row"><td>Ref</td><td>No-Development Baseline (unscored)</td><td class="num">N/A</td><td class="num">&mdash;</td><td class="num">0 m</td><td class="num">None</td></tr>`;
     return;
   }
   const meanScore = features.reduce((a, f) => a + f.properties.sdss_score, 0) / features.length;
@@ -668,37 +1396,35 @@ function renderScorecard(features) {
     const isSel = p.unit_id === selectedSiteId ? " selected" : "";
     const millsBadge = p.county_fips === "19129" ? `<span class="badge-mills">MILLS</span>` : "";
     const shortName = SHORT_NAMES[p.unit_id] || p.unit_name.split(" - ")[1] || p.unit_name;
-    let deltaHtml = "—";
+    let deltaHtml = "&mdash;";
     if (pinnedScenario && pinnedScenario.ranks[p.unit_id] !== undefined) {
       const d = pinnedScenario.ranks[p.unit_id] - p.overall_rank;
       deltaHtml = d > 0 ? `<span class="delta-up">&uarr;${d}</span>` :
                   d < 0 ? `<span class="delta-dn">&darr;${Math.abs(d)}</span>` : "0";
     }
     const sepCell = p.sep_complete
-      ? `+${Number(p.sep_gain_m).toFixed(0)}m`
-      : `<span class="badge-inc" title="Search extends beyond 500 m Mills fringe">Inc.</span>`;
+      ? `+${Number(p.sep_gain_m).toFixed(0)} m`
+      : `<span class="badge-inc" title="Nearest home lies beyond the 500 m Mills County search fringe">&gt;500m*</span>`;
     const addCell = Number(p.added_land_ac) > 0
-      ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)}</span>`
-      : "0.00";
+      ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)} ac</span>`
+      : `<span class="badge-none">None</span>`;
     return `<tr class="site-row${isSel}" data-uid="${p.unit_id}">
       <td><strong>${p.overall_rank}</strong></td>
-      <td title="${p.unit_name} (${p.taxpin})">${p.unit_id}${millsBadge} <span style="color:var(--muted);">${shortName}</span></td>
+      <td title="${p.unit_name} (PIN ${p.taxpin})">${p.unit_id}${millsBadge} <span style="color:var(--muted);">${shortName}</span></td>
       <td class="num"><strong>${Number(p.sdss_score).toFixed(3)}</strong></td>
       <td class="num">${deltaHtml}</td>
       <td class="num">${sepCell}</td>
       <td class="num">${addCell}</td>
-      <td class="num">${Number(p.workers_30min).toLocaleString()}</td>
     </tr>`;
   }).join("");
 
   const noDevRow = `<tr class="nodev-row">
     <td>Ref</td>
-    <td>No-Development Reference (unscored)</td>
+    <td>No-Development Baseline (unscored)</td>
     <td class="num">N/A</td>
-    <td class="num">—</td>
-    <td class="num">0.0 m</td>
-    <td class="num">0.00</td>
-    <td class="num">0 jobs</td>
+    <td class="num">&mdash;</td>
+    <td class="num">0 m</td>
+    <td class="num">None</td>
   </tr>`;
 
   tbody.innerHTML = rowsHtml + noDevRow;
@@ -710,29 +1436,58 @@ function renderScorecard(features) {
 function renderSiteDetail(uid) {
   const f = currentFeatures.find((x) => x.properties.unit_id === uid);
   const box = document.getElementById("siteDetailBox");
-  const chips = document.getElementById("utilityChips");
+  const utilNote = document.getElementById("utilityNote");
   if (!f) {
-    box.innerHTML = `<div><strong>${uid}</strong></div><div>Filtered out by min score.</div>`;
+    box.innerHTML = `<div class="site-head"><span class="site-title">${uid}</span><span class="site-meta">Hidden by minimum score filter</span></div>`;
     return;
   }
   const p = f.properties;
-  const sepInfo = p.sep_complete
-    ? `${Number(p.baseline_sep_m).toFixed(1)} &rarr; ${Number(p.wider_sep_m).toFixed(1)} m (<strong>+${Number(p.sep_gain_m).toFixed(1)} m</strong>)`
-    : `${Number(p.baseline_sep_m).toFixed(1)} &rarr; ${Number(p.wider_sep_m).toFixed(1)} m* <span class="badge-inc">Incomplete</span>`;
+  const shortName = SHORT_NAMES[p.unit_id] || p.unit_name;
+  const sepMain = p.sep_complete
+    ? `+${Number(p.sep_gain_m).toFixed(1)} m farther`
+    : `&gt;500 m fringe*`;
+  const sepSub = p.sep_complete
+    ? `${Number(p.baseline_sep_m).toFixed(0)} m &rarr; ${Number(p.wider_sep_m).toFixed(0)} m`
+    : `${Number(p.baseline_sep_m).toFixed(0)} m &rarr; ${Number(p.wider_sep_m).toFixed(0)} m* (search limit)`;
+  const addSub = Number(p.added_land_ac) > 0
+    ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)} ac extra land</span>`
+    : `Fits on-parcel (0 extra ac)`;
+
   box.innerHTML =
-    `<div style="grid-column:1 / -1;"><strong>${p.unit_name}</strong> (${p.county_name} Co., ${p.zoning_code}, PIN <code>${p.taxpin}</code>)</div>` +
-    `<div><strong>Net Usable:</strong> ${Number(p.net_acres).toFixed(2)} ac (of ${Number(p.parcel_acres).toFixed(2)})</div>` +
-    `<div><strong>Slope (10m/30m):</strong> ${Number(p.slope_mean_pct).toFixed(2)}% / ${Number(p.slope_30m_pct).toFixed(2)}%</div>` +
-    `<div style="grid-column:1 / -1;"><strong>Layout Separation:</strong> ${sepInfo}</div>` +
-    `<div><strong>Added Land:</strong> ${Number(p.added_land_ac) > 0 ? `<span class="badge-add">+${Number(p.added_land_ac).toFixed(2)} ac</span>` : "0.00 ac (on-parcel)"}</div>` +
-    `<div><strong>Res. 500m / 1km:</strong> ${p.res500} / ${p.res1000} parcels</div>` +
-    `<div><strong>SFHA / NWI / PAD:</strong> ${Number(p.sfha_ac).toFixed(1)} / ${Number(p.wet_ac).toFixed(1)} / ${Number(p.pad_ac).toFixed(1)} ac</div>` +
-    `<div><strong>Tx Line:</strong> ${Number(p.tx_dist_m).toFixed(0)} m (${p.tx_volt_kv || "Unk."} kV)</div>` +
-    `<div style="grid-column:1 / -1;"><strong>30-Min Workers:</strong> ${Number(p.workers_30min).toLocaleString()} &plusmn;${Number(p.moe90_30min).toLocaleString()} (${p.tracts_30min} tracts, ${p.ne_tracts_30min} NE) &bull; &plusmn;15%: ${Number(p.workers_slow).toLocaleString()}–${Number(p.workers_fast).toLocaleString()}</div>`;
-  chips.innerHTML =
-    `<span class="util-chip">Power: ${p.utility_power}</span>` +
-    `<span class="util-chip">Water: ${p.utility_water}</span>` +
-    `<span class="util-chip">Sewer: ${p.utility_sewer}</span>`;
+    `<div class="site-head">` +
+      `<span class="site-title">${p.unit_id} &middot; ${shortName}</span>` +
+      `<span class="site-meta">${p.county_name} Co. &bull; ${p.zoning_code} &bull; PIN ${p.taxpin}</span>` +
+    `</div>` +
+    `<div class="stat-grid">` +
+      `<div class="stat-tile">` +
+        `<div class="stat-k">Usable Land</div>` +
+        `<div class="stat-v">${Number(p.net_acres).toFixed(1)} ac usable</div>` +
+        `<div class="stat-sub">of ${Number(p.parcel_acres).toFixed(1)} ac total &bull; ${Number(p.slope_mean_pct).toFixed(1)}% avg slope</div>` +
+      `</div>` +
+      `<div class="stat-tile">` +
+        `<div class="stat-k">Wider Layout Effect</div>` +
+        `<div class="stat-v">${sepMain}</div>` +
+        `<div class="stat-sub">${sepSub}<br>${addSub}</div>` +
+      `</div>` +
+      `<div class="stat-tile">` +
+        `<div class="stat-k">30-Min Workforce</div>` +
+        `<div class="stat-v">${Number(p.workers_30min).toLocaleString()} workers</div>` +
+        `<div class="stat-sub">&plusmn;${Number(p.moe90_30min).toLocaleString()} margin &bull; ${p.tracts_30min} tracts (${p.ne_tracts_30min} NE)</div>` +
+      `</div>` +
+      `<div class="stat-tile">` +
+        `<div class="stat-k">Power &amp; Hazards</div>` +
+        `<div class="stat-v">${Number(p.tx_dist_m).toFixed(0)} m to power (${p.tx_volt_kv || "Unk."} kV)</div>` +
+        `<div class="stat-sub">Floodplain ${Number(p.sfha_ac).toFixed(1)} ac &bull; Wetlands ${Number(p.wet_ac).toFixed(1)} ac</div>` +
+      `</div>` +
+    `</div>`;
+
+  const allUnconfirmed =
+    String(p.utility_power).toLowerCase() === "unconfirmed" &&
+    String(p.utility_water).toLowerCase() === "unconfirmed" &&
+    String(p.utility_sewer).toLowerCase() === "unconfirmed";
+  utilNote.innerHTML = allUnconfirmed
+    ? `<strong>Utility sign-off still needed:</strong> Power, water, and sewer capacity are unconfirmed in public records.`
+    : `<strong>Utility status:</strong> Power (${p.utility_power}), water (${p.utility_water}), sewer (${p.utility_sewer}).`;
 }
 
 function renderScoreMap(fc) {
@@ -748,19 +1503,19 @@ function renderScoreMap(fc) {
         fillColor: getScoreColor(p.sdss_score),
         color: isSel ? "#b45309" : "#1e293b",
         weight: isSel ? 3.2 : 1.4,
-        fillOpacity: 0.78
+        fillOpacity: 0.80
       };
     },
     onEachFeature: (feat, layer) => {
       const p = feat.properties;
       siteLayerById[p.unit_id] = layer;
+      const shortName = SHORT_NAMES[p.unit_id] || p.unit_name;
       layer.bindTooltip(
-        `<strong>#${p.overall_rank} ${p.unit_name}</strong><br>` +
-        `County: ${p.county_name} (${p.zoning_code})<br>` +
-        `Score: <b>${Number(p.sdss_score).toFixed(4)}</b><br>` +
-        `Sep Gain: ${p.sep_complete ? "+" + Number(p.sep_gain_m).toFixed(1) + " m" : "Incomplete (>500m fringe)"}<br>` +
-        `Added Land: ${Number(p.added_land_ac).toFixed(2)} ac<br>` +
-        `Workers 30m: ${Number(p.workers_30min).toLocaleString()} &plusmn;${Number(p.moe90_30min).toLocaleString()}`,
+        `<strong>#${p.overall_rank} ${p.unit_id} &middot; ${shortName}</strong><br>` +
+        `Score: <b>${Number(p.sdss_score).toFixed(3)}</b> (${p.county_name}, ${p.zoning_code})<br>` +
+        `Buffer gain: ${p.sep_complete ? "+" + Number(p.sep_gain_m).toFixed(1) + " m" : ">500 m fringe*"}<br>` +
+        `Extra land: ${Number(p.added_land_ac) > 0 ? "+" + Number(p.added_land_ac).toFixed(2) + " ac" : "None (on-parcel)"}<br>` +
+        `30-min workers: ${Number(p.workers_30min).toLocaleString()}`,
         { sticky: true }
       );
       layer.on("click", () => selectSite(p.unit_id, false));
@@ -805,7 +1560,7 @@ async function loadContextAndLayouts() {
           const lyr = feat.properties.layer;
           if (lyr === "city_boundary") return { color: "#14365d", weight: 2.2, fillOpacity: 0, dashArray: "6,4" };
           if (lyr === "mills_county") return { color: "#b45309", weight: 1.6, fillOpacity: 0, dashArray: "2,4" };
-          if (lyr === "mills_a2_context") return { color: "#b45309", weight: 1.4, fillColor: "#fde68a", fillOpacity: 0.40 };
+          if (lyr === "mills_a2_context") return { color: "#b45309", weight: 1.4, fillColor: "#fde68a", fillOpacity: 0.42 };
           if (lyr === "qualifying_parcels") return { color: "#64748b", weight: 0.7, fillColor: "#cbd5e1", fillOpacity: 0.28 };
           return { color: "#64748b", weight: 1, fillOpacity: 0.1 };
         },
@@ -836,9 +1591,9 @@ async function loadIsochrone(uid) {
     }
     isoGroup.clearLayers();
     L.geoJSON(feat, {
-      style: { color: "#0369a1", weight: 1.5, fillColor: "#38bdf8", fillOpacity: 0.12 }
+      style: { color: "#0369a1", weight: 1.5, fillColor: "#38bdf8", fillOpacity: 0.13 }
     }).bindTooltip(
-      `<strong>${uid} 30-Min Inbound Catchment</strong><br>${Number(feat.properties.workers_30min).toLocaleString()} &plusmn;${Number(feat.properties.moe90_30min).toLocaleString()} workers<br>${feat.properties.tracts_30min} tracts (${feat.properties.ne_tracts_30min} NE) &bull; ${feat.properties.area_sq_mi} sq mi`
+      `<strong>${uid} 30-Min Commute Area</strong><br>${Number(feat.properties.workers_30min).toLocaleString()} &plusmn;${Number(feat.properties.moe90_30min).toLocaleString()} workers<br>${feat.properties.tracts_30min} tracts (${feat.properties.ne_tracts_30min} NE) &bull; ${feat.properties.area_sq_mi} sq mi`
     ).addTo(isoGroup);
   } catch (_) {}
 }
@@ -874,7 +1629,7 @@ async function refreshRoute() {
       actData = staticRoutesCache[keyD];
       if (!normData || !actData) {
         routeGroup.clearLayers();
-        box.innerHTML = `<span style="color:var(--muted);">Static route pre-computed for Downtown Omaha &rarr; all sites and all origins &rarr; CB01/CB02/CB04/CB09. Switch to live Flask for arbitrary origins.</span>`;
+        box.innerHTML = `<span style="color:var(--muted);">Pre-computed static routes cover Downtown Omaha &rarr; all sites and all origins &rarr; CB01, CB02, CB04, and CB09. Choose Live Database Mode for custom starting points.</span>`;
         return;
       }
     }
@@ -889,7 +1644,7 @@ async function refreshRoute() {
 
     const dragOk = appMode === "live_flask";
     const mOrig = L.marker([activeOriginCoord[1], activeOriginCoord[0]], { draggable: dragOk })
-      .bindPopup("Origin (drag in Live mode)").addTo(routeGroup);
+      .bindPopup(dragOk ? "Starting Point (drag anywhere in IA/NE)" : "Omaha Starting Point").addTo(routeGroup);
     L.circleMarker([dlat, dlon], { radius: 6, color: "#14365d", fillColor: "#facc15", fillOpacity: 1, weight: 2 })
       .bindPopup(`${selectedSiteId} Verified Street Entrance`).addTo(routeGroup);
     if (dragOk) {
@@ -904,12 +1659,12 @@ async function refreshRoute() {
     const badge = hasDetour
       ? `<span class="delay-badge">+${deltaMin} min detour</span>`
       : closeBridge
-        ? `<span class="delay-badge" style="background:#e2e8f0;color:#475569;">No detour (uses alt. crossing)</span>`
+        ? `<span class="delay-badge" style="background:#e2e8f0;color:#475569;">No detour (uses alternate crossing)</span>`
         : "";
     box.innerHTML =
-      `<strong>${actData.segments} segments &bull; ${actData.total_min.toFixed(1)} min</strong>${badge}<br>` +
+      `<strong>${actData.total_min.toFixed(1)} min drive</strong> (${actData.segments} road segments)${badge}<br>` +
       `<span style="color:var(--muted);">Via: ${(actData.streets || []).slice(0, 5).join(", ")}</span>` +
-      (dragOk ? `<br><em style="color:var(--teal);font-size:0.65rem;">Tip: Drag the blue origin pin anywhere in IA/NE.</em>` : "");
+      (dragOk ? `<br><em style="color:var(--teal);font-size:0.65rem;">Tip: Drag the blue starting pin anywhere in IA/NE.</em>` : "");
   } catch (err) {
     box.innerHTML = `<span style="color:#991b1b;">Route error: ${err.message}</span>`;
   }
@@ -920,7 +1675,6 @@ function selectSite(uid, zoomTo) {
   renderLayouts(uid);
   renderScorecard(currentFeatures);
   renderSiteDetail(uid);
-  // Refresh polygon outline emphasis
   Object.entries(siteLayerById).forEach(([k, lyr]) => {
     lyr.setStyle({
       color: k === uid ? "#b45309" : "#1e293b",
@@ -948,7 +1702,7 @@ async function refreshScores() {
       fc = computeStaticScores(staticBaseFeatures, params);
     }
     renderScoreMap(fc);
-    document.getElementById("statusMsg").textContent = `${fc.features.length} sites (${params.method.toUpperCase()})`;
+    document.getElementById("statusMsg").textContent = `${fc.features.length} sites shown`;
     document.getElementById("latencyMsg").textContent = `${(performance.now() - t0).toFixed(0)} ms`;
   } catch (err) {
     document.getElementById("statusMsg").textContent = `Error: ${err.message}`;
@@ -967,35 +1721,47 @@ PRESETS.forEach((p, idx) => {
   btn.type = "button";
   btn.className = "preset-btn" + (idx === 0 ? " active" : "");
   btn.textContent = p.name;
+  btn.title = p.blurb;
   btn.addEventListener("click", () => {
     document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
+    presetBlurb.textContent = p.blurb;
     slSep.value = p.w[0]; slLand.value = p.w[1]; slEnv.value = p.w[2]; slInfra.value = p.w[3]; slWork.value = p.w[4];
     document.querySelector(`input[name="mcdaMethod"][value="${p.method}"]`).checked = true;
     refreshScores();
   });
   presetGrid.appendChild(btn);
 });
+presetBlurb.textContent = PRESETS[0].blurb;
 
-function clearActivePreset() {
+function clearActivePreset(customText) {
   document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+  presetBlurb.textContent = customText;
 }
 [slSep, slLand, slEnv, slInfra, slWork].forEach((el) => el.addEventListener("input", () => {
-  clearActivePreset();
+  clearActivePreset("Custom weights active — open \"Customize Weights & Scoring Rules\" below to fine-tune or click any viewpoint above to reset.");
   scheduleRefresh();
 }));
 slMin.addEventListener("input", scheduleRefresh);
 document.querySelectorAll('input[name="mcdaMethod"]').forEach((r) => r.addEventListener("change", () => {
-  clearActivePreset();
+  const val = r.value;
+  if (val === "fuzzy_and") {
+    clearActivePreset("Custom rule active: Strict Minimum (Fuzzy-AND) judges every site by its single weakest factor.");
+  } else if (val === "fuzzy_gamma") {
+    clearActivePreset("Custom rule active: Compromise Blend (Fuzzy-GAMMA, γ=0.7) rewards balanced sites across all factors.");
+  } else {
+    clearActivePreset("Custom Weighted Average (WLC) active — adjust the 5 sliders below or pick a viewpoint above.");
+  }
   refreshScores();
 }));
+
 document.getElementById("originSelect").addEventListener("change", (e) => {
   activeOriginCoord = [...ORIGINS[e.target.value].coord];
   refreshRoute();
 });
 document.getElementById("chkCloseBridge").addEventListener("change", refreshRoute);
 document.getElementById("btnZoomAll").addEventListener("click", () => {
-  map.setView([41.225, -95.845], 11);
+  map.fitBounds(DEFAULT_BOUNDS, { padding: [24, 24] });
 });
 
 document.getElementById("btnPin").addEventListener("click", () => {
@@ -1007,7 +1773,7 @@ document.getElementById("btnPin").addEventListener("click", () => {
     label: activeBtn ? activeBtn.textContent : (m === "wlc" ? "Custom (WLC)" : m === "fuzzy_and" ? "Fuzzy-AND" : "Fuzzy-GAMMA"),
     ranks
   };
-  document.getElementById("pinText").textContent = `Pinned baseline: ${pinnedScenario.label}`;
+  document.getElementById("pinText").textContent = `Comparing against: ${pinnedScenario.label}`;
   document.getElementById("pinBanner").classList.add("show");
   document.getElementById("btnPin").classList.add("pinned");
   renderScorecard(currentFeatures);
@@ -1019,6 +1785,164 @@ document.getElementById("btnClearPin").addEventListener("click", () => {
   renderScorecard(currentFeatures);
 });
 
+// === 7. Welcome Modal & 5-Step Spotlight Tour ===
+const welcomeBackdrop = document.getElementById("welcomeBackdrop");
+const tourSpotlight = document.getElementById("tourSpotlight");
+const tourCard = document.getElementById("tourCard");
+const tourStepPill = document.getElementById("tourStepPill");
+const tourTitle = document.getElementById("tourTitle");
+const tourBody = document.getElementById("tourBody");
+const tourDots = document.getElementById("tourDots");
+const tourBackBtn = document.getElementById("tourBackBtn");
+const tourNextBtn = document.getElementById("tourNextBtn");
+const sidebarEl = document.getElementById("sidebar");
+
+const TOUR_STEPS = [
+  {
+    selector: "#map",
+    title: "10 Candidate Sites on the Map",
+    body: "Each colored shape is a qualifying industrial parcel in Council Bluffs or the southern Mills County area. Darker blue means a stronger match for the current priorities. The pale yellow block in Mills County (A-2) is shown as rezoning-required context only.",
+    isMap: true
+  },
+  {
+    selector: "#cardViewpoint",
+    title: "Switch Stakeholder Priorities",
+    body: "Click viewpoints like Developers, Residents, or EJ Advocates to immediately re-score all 10 sites. The short line below the buttons summarizes what each group cares about most."
+  },
+  {
+    selector: "#weightsDrawer",
+    title: "Customize Weights & Scoring Rules",
+    body: "This drawer stays neatly tucked away until you need it. Open it to drag the 5 priority sliders yourself or switch to Strict Minimum (Fuzzy-AND), which judges each site by its weakest factor.",
+    openDrawer: true
+  },
+  {
+    selector: "#cardRankings",
+    title: "Rankings, Gauges & Pin to Compare",
+    body: "Watch the two gauges and ranked table update live. Click \"Pin to Compare\" to lock a baseline and see up/down rank shifts when you switch viewpoints. Click any row (try CB09!) to zoom into its building footprints."
+  },
+  {
+    selector: "#detourBox",
+    title: "Inspect Layouts & Bridge Detours",
+    body: "Check usable land, home-buffer gains, and 30-minute worker access above. Here you can turn on the shaded 30-minute commute zone, pick an Omaha starting point, and toggle \"Simulate I-480 Bridge Closure\" to test detour delays."
+  }
+];
+
+let tourIndex = -1;
+
+function markTourSeen() {
+  try { localStorage.setItem(TOUR_STORAGE_KEY, "1"); } catch (_) {}
+}
+function hasSeenTour() {
+  try { return localStorage.getItem(TOUR_STORAGE_KEY) === "1"; } catch (_) { return false; }
+}
+
+function positionTour() {
+  if (tourIndex < 0 || tourIndex >= TOUR_STEPS.length) return;
+  const step = TOUR_STEPS[tourIndex];
+  const target = document.querySelector(step.selector);
+  if (!target) return;
+
+  const rect = target.getBoundingClientRect();
+  const pad = step.isMap ? 0 : 6;
+  const top = Math.max(2, rect.top - pad);
+  const left = Math.max(2, rect.left - pad);
+  const width = Math.min(window.innerWidth - left - 2, rect.width + pad * 2);
+  const height = Math.min(window.innerHeight - top - 2, rect.height + pad * 2);
+
+  tourSpotlight.style.top = top + "px";
+  tourSpotlight.style.left = left + "px";
+  tourSpotlight.style.width = Math.max(20, width) + "px";
+  tourSpotlight.style.height = Math.max(20, height) + "px";
+
+  if (window.innerWidth <= 900) return; // CSS docks bottom card on mobile
+
+  const cardW = tourCard.offsetWidth || 340;
+  const cardH = tourCard.offsetHeight || 190;
+  if (step.isMap) {
+    // Clear Leaflet's top-left zoom buttons while staying well clear of centered sites
+    const cLeft = Math.min(window.innerWidth - cardW - 18, rect.left + 62);
+    const cTop = Math.max(18, rect.top + 18);
+    tourCard.style.left = cLeft + "px";
+    tourCard.style.top = cTop + "px";
+  } else {
+    const sbRect = sidebarEl.getBoundingClientRect();
+    let cLeft = sbRect.right + 18;
+    if (cLeft + cardW > window.innerWidth - 16) {
+      cLeft = Math.max(16, window.innerWidth - cardW - 16);
+    }
+    let cTop = Math.max(16, Math.min(window.innerHeight - cardH - 16, rect.top));
+    tourCard.style.left = cLeft + "px";
+    tourCard.style.top = cTop + "px";
+  }
+}
+
+function showTourStep(idx) {
+  const prevStep = tourIndex >= 0 ? TOUR_STEPS[tourIndex] : null;
+  const nextStep = TOUR_STEPS[idx];
+
+  // Restore drawer state when leaving Step 3
+  if (prevStep && prevStep.openDrawer && !nextStep.openDrawer) {
+    weightsDrawer.open = false;
+  }
+  if (nextStep.openDrawer) {
+    weightsDrawer.open = true;
+  }
+
+  tourIndex = idx;
+  welcomeBackdrop.classList.remove("open");
+
+  tourStepPill.textContent = `Step ${idx + 1} of ${TOUR_STEPS.length}`;
+  tourTitle.textContent = nextStep.title;
+  tourBody.textContent = nextStep.body;
+  tourBackBtn.disabled = idx === 0;
+  tourNextBtn.textContent = idx === TOUR_STEPS.length - 1 ? "Done — Explore Map" : "Next →";
+
+  tourDots.innerHTML = TOUR_STEPS.map((_, i) =>
+    `<span class="tour-dot${i === idx ? " active" : ""}"></span>`
+  ).join("");
+
+  const target = document.querySelector(nextStep.selector);
+  if (target && !nextStep.isMap) {
+    target.scrollIntoView({ behavior: "auto", block: "nearest" });
+  }
+
+  tourSpotlight.classList.add("active");
+  tourCard.classList.add("active");
+  positionTour();
+  requestAnimationFrame(positionTour);
+}
+
+function endTour() {
+  if (tourIndex >= 0 && TOUR_STEPS[tourIndex].openDrawer) {
+    weightsDrawer.open = false;
+  }
+  tourIndex = -1;
+  tourSpotlight.classList.remove("active");
+  tourCard.classList.remove("active");
+  welcomeBackdrop.classList.remove("open");
+  markTourSeen();
+}
+
+document.getElementById("btnTour").addEventListener("click", () => showTourStep(0));
+document.getElementById("btnWelcomeStart").addEventListener("click", () => showTourStep(0));
+document.getElementById("btnWelcomeSkip").addEventListener("click", endTour);
+document.getElementById("tourSkipBtn").addEventListener("click", endTour);
+tourBackBtn.addEventListener("click", () => {
+  if (tourIndex > 0) showTourStep(tourIndex - 1);
+});
+tourNextBtn.addEventListener("click", () => {
+  if (tourIndex < TOUR_STEPS.length - 1) showTourStep(tourIndex + 1);
+  else endTour();
+});
+window.addEventListener("resize", () => { if (tourIndex >= 0) positionTour(); });
+sidebarEl.addEventListener("scroll", () => { if (tourIndex >= 0) positionTour(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (tourIndex >= 0 || welcomeBackdrop.classList.contains("open")) endTour();
+  }
+});
+
+// === 8. App Initialization ===
 async function initApp() {
   const pill = document.getElementById("modePill");
   const forceStatic = new URLSearchParams(window.location.search).get("mode") === "static";
@@ -1029,17 +1953,20 @@ async function initApp() {
     } catch (_) { appMode = "static_github"; }
   }
   if (appMode === "live_flask") {
-    pill.textContent = "LIVE: PostGIS + pgRouting (Flask API)";
+    pill.textContent = "Live Database Mode";
+    pill.title = "Connected to local PostGIS + pgRouting via Flask API";
     pill.classList.add("live");
   } else {
-    pill.textContent = "STATIC: GitHub Pages (Client-Side MCDA)";
+    pill.textContent = "Interactive Web Mode";
+    pill.title = "Running client-side MCDA on static GitHub Pages exports (exact 4-decimal match to PostGIS)";
     const [bRes, iRes, rRes] = await Promise.all([
       fetch("./data/cb_sites_base.geojson"),
       fetch("./data/cb_isochrones.json"),
       fetch("./data/cb_routes_scenarios.json")
     ]);
     if (!bRes.ok) {
-      pill.textContent = "Missing static export - run export_static.py";
+      pill.textContent = "Missing data export";
+      pill.title = "Run export_static.py to regenerate ./data/ files";
       pill.classList.add("error");
       return;
     }
@@ -1049,6 +1976,10 @@ async function initApp() {
   }
   await Promise.all([refreshScores(), loadContextAndLayouts()]);
   await Promise.all([loadIsochrone(selectedSiteId), refreshRoute()]);
+
+  if (!hasSeenTour()) {
+    welcomeBackdrop.classList.add("open");
+  }
 }
 
 initApp();
