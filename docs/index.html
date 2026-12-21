@@ -382,6 +382,13 @@
     .score-chip.win-wider { background: #ccfbf1; color: #0f766e; font-weight: 700; }
     .score-chip.muted { color: #94a3b8; font-weight: 500; }
     .score-chip.off { color: #cbd5e1; font-weight: 500; }
+    .commute-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 5px 0 3px 0; }
+    .commute-btn { border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 5px; padding: 4px 5px; font-size: 0.69rem; font-weight: 650; cursor: pointer; transition: all 0.12s ease; text-align: center; }
+    .commute-btn:hover { border-color: #0369a1; }
+    .commute-btn.active[data-min="30"] { background: #0369a1; color: #fff; border-color: #0369a1; }
+    .commute-btn.active[data-min="15"] { background: #0f766e; color: #fff; border-color: #0f766e; }
+    .commute-btn.active[data-min="10"] { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+    .route-scope-note { font-size: 0.64rem; color: var(--muted); margin: 4px 0 6px 0; line-height: 1.3; }
 
     .gauges {
       display: grid;
@@ -962,7 +969,7 @@
               <input id="slInfra" type="range" min="0" max="100" value="20" />
             </div>
             <div class="slider-row">
-              <div class="slider-head"><span>30-Min Worker Pool</span><strong id="lblWork">20.0%</strong></div>
+              <div class="slider-head"><span id="lblWorkTitle">30-Min Worker Pool</span><strong id="lblWork">20.0%</strong></div>
               <input id="slWork" type="range" min="0" max="100" value="20" />
             </div>
           </div>
@@ -1051,10 +1058,16 @@
       </div>
       <div id="detourBox">
         <p class="detour-title">Commute &amp; Bridge Detour</p>
-        <label class="check-label" title="Overlay the shaded 30-minute inbound driving zone around the selected site">
+        <label class="check-label" title="Overlay the shaded inbound driving zone around the selected site">
           <input id="chkShowIso" type="checkbox" />
-          <span>Show 30-Min Commute Area on map</span>
+          <span>Show Commute Area on map</span>
         </label>
+        <div class="commute-seg" id="commuteToggle" role="group" aria-label="Commute area time cutoff">
+          <button class="commute-btn active" type="button" data-min="30" title="30-minute regional workforce zone (matches final report)">30 min</button>
+          <button class="commute-btn" type="button" data-min="15" title="15-minute closer-in workforce zone">15 min</button>
+          <button class="commute-btn" type="button" data-min="10" title="10-minute immediate commute zone">10 min</button>
+        </div>
+        <div class="route-scope-note" id="commuteNote">Updates both the map zone and the workforce score.</div>
         <label for="originSelect" style="font-size:0.66rem; font-weight:700; color:var(--muted); display:block; margin:5px 0 2px 0;">Commute Starting Point</label>
         <select id="originSelect">
           <option value="downtown_omaha">Downtown Omaha, NE</option>
@@ -1066,6 +1079,7 @@
           <input id="chkCloseBridge" type="checkbox" />
           <span>Simulate I-480 Bridge Closure</span>
         </label>
+        <div class="route-scope-note">Single-origin route preview above; site scores use the active regional worker pool.</div>
         <div class="route-metrics" id="routeMetrics">Select a site to preview its Omaha route and detour impact.</div>
       </div>
     </section>
@@ -1174,7 +1188,7 @@ const SHORT_NAMES = {
 
 const DEFAULT_BOUNDS = [[41.145, -95.950], [41.275, -95.775]];
 const TOUR_STORAGE_KEY = "cb_sdss_tour_seen";
-const DATA_VER = "20261221b";
+const DATA_VER = "20261221c";
 
 let appMode = "static_github";
 let staticBaseFeatures = null;
@@ -1184,6 +1198,7 @@ let staticRoutesCache = {};
 let siteLayerById = {};
 let currentFeatures = [];
 let selectedSiteId = "CB01";
+let activeCommuteMin = 30; // 30 (default, matches PostGIS/report) | 15 | 10
 let includeWider = false; // Baseline is default; when true, Wider overtakes Baseline where wider_score > base_score
 let previewLayoutOverride = null; // null (show winning layout) | "baseline" | "wider"
 let pinnedScenario = null; // { label, ranks: {CB01: 1, ...} }
@@ -1221,7 +1236,7 @@ L.control.layers(
   {
     "City & County Boundaries": contextGroup,
     "All Screened Industrial (56)": screenedGroup,
-    "30-Min Commute Area": isoGroup,
+    "Commute Area (10/15/30 min)": isoGroup,
     "Candidate Sites (10)": sitesGroup,
     "10-Ac Building Footprints": layoutsGroup,
     "Omaha-Site Route": routeGroup
@@ -1370,9 +1385,40 @@ function computeLayoutFactors(p, mode) {
   return { f_sep, f_land };
 }
 
+function getCommuteStats(p, minVal) {
+  const bucket = staticIsoCache[String(minVal)];
+  const feat = bucket && bucket[p.unit_id];
+  if (feat && feat.properties && feat.properties.workers !== undefined) {
+    const ip = feat.properties;
+    return {
+      workers: Number(ip.workers),
+      moe90: Number(ip.moe90),
+      tracts: Number(ip.tracts),
+      ne_tracts: Number(ip.ne_tracts),
+      area_sq_mi: Number(ip.area_sq_mi)
+    };
+  }
+  return {
+    workers: Number(p.workers_30min),
+    moe90: Number(p.moe90_30min),
+    tracts: Number(p.tracts_30min),
+    ne_tracts: Number(p.ne_tracts_30min),
+    area_sq_mi: feat && feat.properties ? Number(feat.properties.area_sq_mi) : 0
+  };
+}
+
+function computeWorkforceFactor(p, minVal) {
+  if (minVal === 30) return Number(p.f_workforce);
+  const w = getCommuteStats(p, minVal).workers;
+  const lo = minVal === 15 ? 8000.0 : 1500.0;
+  const hi = minVal === 15 ? 20000.0 : 10500.0;
+  return Math.round(Math.min(1.0, Math.max(0.05, (w - lo) / (hi - lo))) * 1e6) / 1e6;
+}
+
 function scoreSingleLayout(p, params, mode) {
   const { f_sep, f_land } = computeLayoutFactors(p, mode);
-  const fs = [f_sep, f_land, p.f_env_hazard, p.f_infra_prox, p.f_workforce];
+  const f_work = computeWorkforceFactor(p, activeCommuteMin);
+  const fs = [f_sep, f_land, p.f_env_hazard, p.f_infra_prox, f_work];
   let raw;
   if (params.method === "fuzzy_and") {
     raw = Math.min(...fs);
@@ -1385,7 +1431,7 @@ function scoreSingleLayout(p, params, mode) {
           f_land * params.w_land +
           p.f_env_hazard * params.w_env +
           p.f_infra_prox * params.w_infra +
-          p.f_workforce * params.w_work;
+          f_work * params.w_work;
   }
   return Math.round(raw * 10000) / 10000;
 }
@@ -1574,6 +1620,9 @@ function renderSiteDetail(uid) {
       ? `Fits on-parcel (Wider needs +${Number(p.added_land_ac).toFixed(2)} ac)`
       : `Fits on-parcel (0 extra ac)`;
 
+  const wStats = getCommuteStats(p, activeCommuteMin);
+  const wAreaTxt = wStats.area_sq_mi > 0 ? ` &bull; ${wStats.area_sq_mi.toFixed(1)} sq mi` : "";
+
   box.innerHTML =
     `<div class="site-head">` +
       `<span class="site-title">${p.unit_id} &middot; ${shortName}</span>` +
@@ -1595,9 +1644,9 @@ function renderSiteDetail(uid) {
             `<div class="stat-sub">${scoresLine}<br>${sepRangeLine}<br>${addSub}</div>`) +
       `</div>` +
       `<div class="stat-tile">` +
-        `<div class="stat-k">30-Min Workforce</div>` +
-        `<div class="stat-v">${Number(p.workers_30min).toLocaleString()} workers</div>` +
-        `<div class="stat-sub">&plusmn;${Number(p.moe90_30min).toLocaleString()} margin &bull; ${p.tracts_30min} tracts (${p.ne_tracts_30min} NE)</div>` +
+        `<div class="stat-k">${activeCommuteMin}-Min Workforce</div>` +
+        `<div class="stat-v">${wStats.workers.toLocaleString()} workers</div>` +
+        `<div class="stat-sub">&plusmn;${wStats.moe90.toLocaleString()} margin &bull; ${wStats.tracts} tracts (${wStats.ne_tracts} NE)${wAreaTxt}</div>` +
       `</div>` +
       `<div class="stat-tile">` +
         `<div class="stat-k">Power &amp; Hazards</div>` +
@@ -1638,12 +1687,13 @@ function renderScoreMap(fc) {
       const winLbl = includeWider
         ? (p.winning_layout === "wider" ? "Wider wins" : "Baseline wins")
         : "Baseline active";
+      const wStats = getCommuteStats(p, activeCommuteMin);
       layer.bindTooltip(
         `<strong>#${p.overall_rank} ${p.unit_id} &middot; ${shortName}</strong><br>` +
         `Base: <b>${Number(p.base_score).toFixed(3)}</b> | Wider: <b>${Number(p.wider_score).toFixed(3)}</b> (${winLbl})<br>` +
         `(${p.county_name}, ${p.zoning_code}) &bull; Buffer gain: ${p.sep_complete ? "+" + Number(p.sep_gain_m).toFixed(1) + " m" : ">500 m fringe*"}<br>` +
         `Extra land: ${(p.winning_layout === "wider" && Number(p.added_land_ac) > 0) ? "+" + Number(p.added_land_ac).toFixed(2) + " ac" : "None (on-parcel)"}<br>` +
-        `30-min workers: ${Number(p.workers_30min).toLocaleString()}`,
+        `${activeCommuteMin}-min workers: ${wStats.workers.toLocaleString()} (${wStats.tracts} tracts)`,
         { sticky: true }
       );
       layer.on("click", () => selectSite(p.unit_id, false));
@@ -1789,20 +1839,33 @@ async function loadContextAndLayouts() {
 
 async function loadIsochrone(uid) {
   try {
-    let feat;
-    if (appMode === "live_flask") {
-      const r = await fetch(`/api/isochrone/${uid}`);
-      if (!r.ok) return;
-      feat = await r.json();
-    } else {
-      feat = staticIsoCache[uid];
-      if (!feat) return;
+    const key = String(activeCommuteMin);
+    let feat = staticIsoCache[key] && staticIsoCache[key][uid];
+    if (!feat && activeCommuteMin === 30) {
+      if (appMode === "live_flask") {
+        const r = await fetch(`/api/isochrone/${uid}`);
+        if (!r.ok) return;
+        feat = await r.json();
+      } else {
+        feat = staticIsoCache[uid];
+      }
     }
+    if (!feat) return;
+    const ip = feat.properties;
+    const workers = ip.workers !== undefined ? ip.workers : ip.workers_30min;
+    const moe90 = ip.moe90 !== undefined ? ip.moe90 : ip.moe90_30min;
+    const tracts = ip.tracts !== undefined ? ip.tracts : ip.tracts_30min;
+    const neTracts = ip.ne_tracts !== undefined ? ip.ne_tracts : ip.ne_tracts_30min;
+    const styleByMin = {
+      30: { color: "#0369a1", weight: 1.6, fillColor: "#38bdf8", fillOpacity: 0.14 },
+      15: { color: "#0f766e", weight: 2.0, fillColor: "#2dd4bf", fillOpacity: 0.19 },
+      10: { color: "#4f46e5", weight: 2.2, fillColor: "#818cf8", fillOpacity: 0.24 }
+    };
     isoGroup.clearLayers();
     L.geoJSON(feat, {
-      style: { color: "#0369a1", weight: 1.5, fillColor: "#38bdf8", fillOpacity: 0.13 }
+      style: styleByMin[activeCommuteMin] || styleByMin[30]
     }).bindTooltip(
-      `<strong>${uid} 30-Min Commute Area</strong><br>${Number(feat.properties.workers_30min).toLocaleString()} &plusmn;${Number(feat.properties.moe90_30min).toLocaleString()} workers<br>${feat.properties.tracts_30min} tracts (${feat.properties.ne_tracts_30min} NE) &bull; ${feat.properties.area_sq_mi} sq mi`
+      `<strong>${uid} ${activeCommuteMin}-Min Commute Area</strong><br>${Number(workers).toLocaleString()} &plusmn;${Number(moe90).toLocaleString()} workers<br>${tracts} tracts (${neTracts} NE) &bull; ${Number(ip.area_sq_mi).toFixed(1)} sq mi`
     ).addTo(isoGroup);
   } catch (_) {}
 }
@@ -1995,6 +2058,19 @@ document.getElementById("btnZoomAll").addEventListener("click", () => {
   map.fitBounds(DEFAULT_BOUNDS, { padding: [24, 24] });
 });
 
+document.querySelectorAll(".commute-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeCommuteMin = Number(btn.dataset.min);
+    document.querySelectorAll(".commute-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    const lblW = document.getElementById("lblWorkTitle");
+    if (lblW) lblW.textContent = `${activeCommuteMin}-Min Worker Pool`;
+    chkShowIso.checked = true;
+    if (!map.hasLayer(isoGroup)) map.addLayer(isoGroup);
+    refreshScores();
+    loadIsochrone(selectedSiteId);
+  });
+});
+
 document.getElementById("chkIncludeWider").addEventListener("change", (e) => {
   includeWider = e.target.checked;
   previewLayoutOverride = null;
@@ -2006,7 +2082,9 @@ document.getElementById("btnPin").addEventListener("click", () => {
   const m = document.querySelector('input[name="mcdaMethod"]:checked').value;
   const ranks = {};
   currentFeatures.forEach((f) => { ranks[f.properties.unit_id] = f.properties.overall_rank; });
-  const modeSuffix = includeWider ? " (Base + Wider)" : " (Baseline)";
+  const layoutLbl = includeWider ? "Base + Wider" : "Baseline";
+  const commLbl = activeCommuteMin !== 30 ? `, ${activeCommuteMin}m` : "";
+  const modeSuffix = ` (${layoutLbl}${commLbl})`;
   pinnedScenario = {
     label: (activeBtn ? activeBtn.textContent : (m === "wlc" ? "Custom (WLC)" : m === "fuzzy_and" ? "Fuzzy-AND" : "Fuzzy-GAMMA")) + modeSuffix,
     ranks
@@ -2194,6 +2272,10 @@ async function initApp() {
     pill.textContent = "Live Database Mode";
     pill.title = "Connected to local PostGIS + pgRouting via Flask API";
     pill.classList.add("live");
+    try {
+      const iRes = await fetch(`./data/cb_isochrones.json?v=${DATA_VER}`);
+      staticIsoCache = iRes.ok ? await iRes.json() : {};
+    } catch (_) { staticIsoCache = {}; }
   } else {
     pill.textContent = "Interactive Web Mode";
     pill.title = "Running client-side MCDA on static GitHub Pages exports (exact 4-decimal match to PostGIS)";
