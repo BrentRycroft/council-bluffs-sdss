@@ -38,7 +38,7 @@
       display: grid;
       grid-template-columns: 446px 1fr;
       height: 100vh;
-      width: 100vw;
+      width: 100%;
       overflow: hidden;
     }
     .sidebar {
@@ -337,7 +337,8 @@
       text-transform: none;
       letter-spacing: 0;
     }
-    .pin-btn:hover { background: var(--soft); }
+    .pin-btn:hover:not(:disabled) { background: var(--soft); }
+    .pin-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .pin-btn.pinned { background: var(--amber); border-color: var(--amber); color: #fff; }
     .btn-sm {
       border: 1px solid var(--border);
@@ -864,13 +865,15 @@
     .tour-nav-btn.primary:hover { background: var(--teal-dark); }
 
     @media (max-width: 900px) {
+      body { overflow-x: hidden; }
       .app-shell {
-        grid-template-columns: 1fr;
-        grid-template-rows: 52vh auto;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 56vh;
         height: auto;
         overflow: visible;
       }
-      #map { height: 52vh; }
+      .sidebar { min-width: 0; overflow-y: visible; padding: 10px 12px 14px 12px; border-right: none; border-bottom: 1px solid var(--border); }
+      #map { height: 56vh; min-height: 340px; }
       #tourCard {
         left: 12px !important;
         right: 12px !important;
@@ -1151,6 +1154,7 @@ const SHORT_NAMES = {
 
 const DEFAULT_BOUNDS = [[41.145, -95.950], [41.275, -95.775]];
 const TOUR_STORAGE_KEY = "cb_sdss_tour_seen";
+const DATA_VER = "20261221b";
 
 let appMode = "static_github";
 let staticBaseFeatures = null;
@@ -1231,15 +1235,16 @@ function getScoreColor(s) {
          s >= 0.30 ? "#a8ddb5" : "#f0f9e8";
 }
 
-// Collapsible Map Legend
+// Collapsible Map Legend (auto-collapsed on narrow mobile viewports)
 const legend = L.control({ position: "bottomright" });
 legend.onAdd = () => {
-  const div = L.DomUtil.create("div", "legend");
+  const startCollapsed = window.innerWidth <= 640;
+  const div = L.DomUtil.create("div", startCollapsed ? "legend collapsed" : "legend");
   L.DomEvent.disableClickPropagation(div);
   L.DomEvent.disableScrollPropagation(div);
   div.innerHTML =
-    `<button type="button" class="legend-toggle" id="legendToggle" aria-expanded="true">` +
-    `<span>Map Legend</span><span id="legendArrow">&#9662;</span></button>` +
+    `<button type="button" class="legend-toggle" id="legendToggle" aria-expanded="${!startCollapsed}">` +
+    `<span>Map Legend</span><span id="legendArrow">${startCollapsed ? "&#9656;" : "&#9662;"}</span></button>` +
     `<div class="legend-body">` +
     `<div class="leg-sub">Site Score</div>` +
     `<i style="background:#084081"></i>0.75 &ndash; 1.00 (Strongest)<br>` +
@@ -1250,6 +1255,8 @@ legend.onAdd = () => {
     `<div class="leg-sub">Footprints &amp; Context</div>` +
     `<span class="line-swatch" style="border-top:2.5px dashed #0f766e;"></span>Baseline 10 ac layout<br>` +
     `<span class="line-swatch" style="border-top:2.5px solid #14365d;"></span>Wider 10 ac layout<br>` +
+    `<span class="line-swatch" style="border-top:2px dashed #c2410c;"></span>Adjoining parcel (+ac)<br>` +
+    `<span class="line-swatch" style="border-top:2px dotted #7c3aed;"></span>Distance to nearest home<br>` +
     `<i style="background:#fde68a;border-color:#b45309;"></i>Mills Co. farmland (needs rezoning)<br>` +
     `<span class="line-swatch" style="border-top:3px solid #0f766e;"></span>Normal route<br>` +
     `<span class="line-swatch" style="border-top:3px dashed #c2410c;"></span>I-480 closure detour` +
@@ -1283,12 +1290,17 @@ const weightsDrawer = document.getElementById("weightsDrawer");
 function getCurrentParams() {
   const method = document.querySelector('input[name="mcdaMethod"]:checked').value;
   const raw = [Number(slSep.value), Number(slLand.value), Number(slEnv.value), Number(slInfra.value), Number(slWork.value)];
-  const sum = raw.reduce((a, b) => a + b, 0) || 1;
-  const w0 = +(raw[0] / sum).toFixed(4);
-  const w1 = +(raw[1] / sum).toFixed(4);
-  const w2 = +(raw[2] / sum).toFixed(4);
-  const w3 = +(raw[3] / sum).toFixed(4);
-  const w4 = +(1.0 - w0 - w1 - w2 - w3).toFixed(4);
+  const rawSum = raw.reduce((a, b) => a + b, 0);
+  let w0, w1, w2, w3, w4;
+  if (rawSum === 0) {
+    w0 = w1 = w2 = w3 = w4 = 0.2;
+  } else {
+    w0 = +(raw[0] / rawSum).toFixed(4);
+    w1 = +(raw[1] / rawSum).toFixed(4);
+    w2 = +(raw[2] / rawSum).toFixed(4);
+    w3 = +(raw[3] / rawSum).toFixed(4);
+    w4 = +(1.0 - w0 - w1 - w2 - w3).toFixed(4);
+  }
   const minScore = +(Number(slMin.value) / 100).toFixed(2);
 
   document.getElementById("lblSep").textContent   = (w0 * 100).toFixed(1) + "%";
@@ -1308,7 +1320,9 @@ function getCurrentParams() {
       ? "Fuzzy-AND: uses each site's weakest factor (sliders ignored)"
       : method === "fuzzy_gamma"
         ? "Fuzzy-GAMMA (γ=0.7): compromise operator (sliders ignored)"
-        : `Normalized Sum: ${wtSum.toFixed(4)} (Valid)`;
+        : rawSum === 0
+          ? "All sliders at 0 — using equal 20% weights"
+          : `Normalized Sum: ${wtSum.toFixed(4)} (Valid)`;
 
   methodBadge.textContent =
     method === "fuzzy_and" ? "Fuzzy-AND" :
@@ -1380,6 +1394,8 @@ function setGauge(arcId, valId, ratio01) {
 
 function renderScorecard(features) {
   const tbody = document.getElementById("siteTableBody");
+  const btnPin = document.getElementById("btnPin");
+  btnPin.disabled = !features.length;
   if (!features.length) {
     setGauge("gaugeMeanArc", "gaugeMeanVal", 0);
     setGauge("gaugeHighArc", "gaugeHighVal", 0);
@@ -1439,10 +1455,19 @@ function renderSiteDetail(uid) {
   const f = currentFeatures.find((x) => x.properties.unit_id === uid);
   const box = document.getElementById("siteDetailBox");
   const utilNote = document.getElementById("utilityNote");
+  const detourBox = document.getElementById("detourBox");
   if (!f) {
-    box.innerHTML = `<div class="site-head"><span class="site-title">${uid}</span><span class="site-meta">Hidden by minimum score filter</span></div>`;
+    utilNote.style.display = "none";
+    detourBox.style.display = "none";
+    routeGroup.clearLayers();
+    layoutsGroup.clearLayers();
+    box.innerHTML =
+      `<div class="site-head"><span class="site-title">${uid}</span><span class="site-meta">Hidden by minimum score filter</span></div>` +
+      `<p class="caveat-note" style="margin:2px 0 0 0;">Selected site is hidden by the minimum score filter. Lower the filter or click another visible site.</p>`;
     return;
   }
+  utilNote.style.display = "";
+  detourBox.style.display = "";
   const p = f.properties;
   const shortName = SHORT_NAMES[p.unit_id] || p.unit_name;
   const sepMain = p.sep_complete
@@ -1531,6 +1556,7 @@ function renderScoreMap(fc) {
 function renderLayouts(uid) {
   layoutsGroup.clearLayers();
   if (!staticLayoutsGeojson) return;
+  if (!currentFeatures.some((x) => x.properties.unit_id === uid)) return;
   const sub = staticLayoutsGeojson.features.filter((f) => !uid || f.properties.unit_id === uid);
   L.geoJSON({ type: "FeatureCollection", features: sub }, {
     style: (feat) => {
@@ -1538,21 +1564,37 @@ function renderLayouts(uid) {
       if (k === "baseline") return { color: "#0f766e", weight: 2.5, dashArray: "6,4", fillColor: "#14b8a6", fillOpacity: 0.25 };
       if (k === "wider") return { color: "#14365d", weight: 2.5, fillColor: "#1e40af", fillOpacity: 0.30 };
       if (k === "adjoining_parcel") return { color: "#c2410c", weight: 2, dashArray: "4,3", fillColor: "#fb923c", fillOpacity: 0.22 };
-      if (k === "sep_line_baseline") return { color: "#0f766e", weight: 2, dashArray: "3,4" };
-      if (k === "sep_line_wider") return { color: "#14365d", weight: 2.2 };
+      if (k === "sep_line_baseline") return { color: "#7c3aed", weight: 1.8, dashArray: "3,5", opacity: 0.65 };
+      if (k === "sep_line_wider") return { color: "#7c3aed", weight: 2.2, dashArray: "4,4", opacity: 0.90 };
       return { color: "#64748b", weight: 1 };
     },
     onEachFeature: (feat, layer) => {
       const p = feat.properties;
       layer.bindTooltip(`<strong>${p.unit_id} ${p.label}</strong><br>${p.detail || ""}`, { sticky: true });
+      if (p.feature_kind === "sep_line_wider" && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
+        const coords = feat.geometry.coordinates;
+        if (coords.length >= 2) {
+          const endPt = coords[coords.length - 1];
+          L.circleMarker([endPt[1], endPt[0]], {
+            radius: 4.5,
+            color: "#5b21b6",
+            fillColor: "#a78bfa",
+            fillOpacity: 0.95,
+            weight: 1.8
+          }).bindTooltip(
+            `<strong>Nearest residential parcel</strong><br>${p.detail || ""}<br>Wider layout: ${p.sep_m} m`,
+            { sticky: true }
+          ).addTo(layoutsGroup);
+        }
+      }
     }
   }).addTo(layoutsGroup);
 }
 
 async function loadContextAndLayouts() {
   try {
-    const ctxUrl = appMode === "live_flask" ? "/api/context" : "./data/cb_context.geojson";
-    const layUrl = appMode === "live_flask" ? "/api/layouts" : "./data/cb_layouts.geojson";
+    const ctxUrl = appMode === "live_flask" ? "/api/context" : `./data/cb_context.geojson?v=${DATA_VER}`;
+    const layUrl = appMode === "live_flask" ? "/api/layouts" : `./data/cb_layouts.geojson?v=${DATA_VER}`;
     const [ctxRes, layRes] = await Promise.all([fetch(ctxUrl), fetch(layUrl)]);
     if (ctxRes.ok) {
       const ctxGj = await ctxRes.json();
@@ -1637,10 +1679,12 @@ async function loadIsochrone(uid) {
 async function refreshRoute(fitRoute = false) {
   const originKey = document.getElementById("originSelect").value;
   const closeBridge = document.getElementById("chkCloseBridge").checked;
-  const siteFeat = currentFeatures.find((x) => x.properties.unit_id === selectedSiteId)
-    || (staticBaseFeatures && staticBaseFeatures.find((x) => x.properties.unit_id === selectedSiteId));
+  const siteFeat = currentFeatures.find((x) => x.properties.unit_id === selectedSiteId);
   const box = document.getElementById("routeMetrics");
-  if (!siteFeat) return;
+  if (!currentFeatures.length || !siteFeat) {
+    routeGroup.clearLayers();
+    return;
+  }
   const dlon = siteFeat.properties.entrance_lon;
   const dlat = siteFeat.properties.entrance_lat;
 
@@ -1746,6 +1790,10 @@ async function refreshScores() {
       fc = computeStaticScores(staticBaseFeatures, params);
     }
     renderScoreMap(fc);
+    if (fc.features.some((x) => x.properties.unit_id === selectedSiteId)) {
+      if (!layoutsGroup.getLayers().length) renderLayouts(selectedSiteId);
+      if (!routeGroup.getLayers().length) refreshRoute(false);
+    }
     document.getElementById("statusMsg").textContent = `${fc.features.length} sites shown`;
     document.getElementById("latencyMsg").textContent = `${(performance.now() - t0).toFixed(0)} ms`;
   } catch (err) {
@@ -1947,7 +1995,7 @@ function showTourStep(idx) {
 
   const target = document.querySelector(nextStep.selector);
   if (target && !nextStep.isMap) {
-    target.scrollIntoView({ behavior: "auto", block: "nearest" });
+    target.scrollIntoView({ behavior: "auto", block: "center" });
   }
 
   tourSpotlight.classList.add("active");
@@ -2004,9 +2052,9 @@ async function initApp() {
     pill.textContent = "Interactive Web Mode";
     pill.title = "Running client-side MCDA on static GitHub Pages exports (exact 4-decimal match to PostGIS)";
     const [bRes, iRes, rRes] = await Promise.all([
-      fetch("./data/cb_sites_base.geojson"),
-      fetch("./data/cb_isochrones.json"),
-      fetch("./data/cb_routes_scenarios.json")
+      fetch(`./data/cb_sites_base.geojson?v=${DATA_VER}`),
+      fetch(`./data/cb_isochrones.json?v=${DATA_VER}`),
+      fetch(`./data/cb_routes_scenarios.json?v=${DATA_VER}`)
     ]);
     if (!bRes.ok) {
       pill.textContent = "Missing data export";
